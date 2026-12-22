@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2F 3D 平面模型（共享版）</title>
+<style>
+:root{--bg:#f4f2ee;--ink:#1b1d1f;--mut:#5d6166;--panel:#ffffff;--line:#dcd8d0;--btn:#eeebe5;--onbg:#1b1d1f;--onink:#ffffff;--red:#d0021b}
+@media (prefers-color-scheme: dark){:root{--bg:#15181b;--ink:#eceae6;--mut:#a7abb0;--panel:#22262a;--line:#363b40;--btn:#2c3136;--onbg:#eceae6;--onink:#15181b}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{padding:8px 12px 4px}
+h1{font-size:18px;line-height:1.2;margin:0;font-weight:700}
+header p{margin:2px 0 0;color:var(--mut);font-size:12.5px}
+#sync{font-weight:600;color:var(--ink)}
+#sync.dirty{color:#b35c00}
+#sync.err{color:var(--red)}
+#view{flex:1;position:relative;min-height:0;overflow:hidden}
+#view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.lb{position:absolute;left:0;top:0;white-space:nowrap;font-size:11px;background:rgba(255,255,255,.6);border:0;border-radius:5px;padding:0 5px;line-height:1.5;color:#3a3d40;will-change:transform}
+.lb.r{background:none;border:0;color:#5d6166;text-shadow:0 0 3px #fff,0 0 3px #fff}
+.lb.g{background:#d0021b;color:#fff;border:0;font-weight:700}
+.lb.gg{background:rgba(255,255,255,.55);color:#6b7075;border:0;font-weight:500}
+.lb.o{color:#4a6a8a}
+.lb.sel{border:2px solid #1f6fd1;color:#1f6fd1;font-weight:700}
+.lb.u{background:rgba(255,255,255,.92);font-size:15px;font-weight:700;color:#d0021b;text-align:center;border:0;box-shadow:0 1px 4px rgba(0,0,0,.18);padding:3px 9px;line-height:1.3;border-radius:7px}
+.lb.u small{display:block;font-size:11px;font-weight:500;color:#5d6166}
+.lb.m{background:#1f6fd1;color:#fff;border:0;font-weight:700;pointer-events:auto;cursor:pointer}
+#cur{position:absolute;left:8px;top:8px;max-width:calc(100% - 16px);background:var(--panel);padding:5px 10px;border-radius:8px;font-size:13px;font-weight:700;line-height:1.4;box-shadow:0 2px 8px rgba(0,0,0,.15);z-index:2}
+#edit{position:absolute;left:8px;bottom:8px;width:min(440px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;box-shadow:0 4px 16px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px;z-index:3;max-height:50%;overflow:auto}
+.edh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.edh b{font-size:16px}
+.grid3{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+#edit input{font-size:15px;min-height:32px;padding:2px 5px}
+#edit label{font-size:11px}
+#edit .edb{flex-wrap:nowrap;overflow-x:auto}
+#edit .edb button,#edit .edh button{min-height:34px;padding:0 10px;font-size:13px}
+#edit .edh b{font-size:15px}
+@media (max-width:600px){#edit .note{display:none}}
+#moveBar{position:absolute;left:8px;right:8px;top:8px;z-index:4;background:var(--panel);border:2px solid #ff8a00;border-radius:12px;padding:6px 8px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+#moveBar span{flex:1;font-size:13px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#moveBar button{min-height:36px;padding:0 12px;font-size:14px}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:2px}
+input{font:inherit;font-size:16px;width:100%;min-height:36px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.edb{display:flex;flex-wrap:wrap;gap:6px}
+#check,#hist{position:absolute;right:8px;top:8px;width:min(370px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:0 4px 16px rgba(0,0,0,.18);z-index:3}
+#check h3{font-size:14px;margin:12px 0 4px}
+#hist{z-index:5}
+#hist button{min-height:32px;padding:0 10px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td,th{border-bottom:1px solid var(--line);padding:4px 2px;text-align:left;vertical-align:middle}
+th{color:var(--mut);font-weight:500}
+tr[data-r]{cursor:pointer}
+.ok{color:#2a7a3b}
+.warn{color:var(--red);font-weight:700}
+.note{color:var(--mut);font-size:12px;line-height:1.6;margin:4px 0}
+details{font-size:12.5px;color:var(--mut);margin-top:10px}
+details summary{cursor:pointer;min-height:30px;display:flex;align-items:center;color:var(--ink)}
+details ul{margin:4px 0 2px;padding-left:18px}
+#bar{background:var(--panel);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+button{flex:none;font:inherit;font-size:14px;min-height:38px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--btn);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--onbg);color:var(--onink);border-color:var(--onbg)}
+button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.u-btn{font-weight:700;color:var(--red)}
+button.u-btn[aria-pressed=true]{color:var(--onink)}
+.danger{color:var(--red)}
+.save{background:#1f6fd1;color:#fff;border-color:#1f6fd1;font-weight:700}
+#hint{font-size:12.5px;color:var(--mut);margin:0 2px 2px;min-height:18px}
+#addMenu{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;max-height:40vh;overflow:auto;padding:2px}
+#addMenu h4{grid-column:1/-1;margin:4px 2px 0;font-size:12px;color:var(--mut);font-weight:500}
+.ci{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:86px;padding:6px 4px;font-size:13px;white-space:normal;text-align:center;line-height:1.25}
+.ci svg{width:38px;height:38px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ci small{font-size:11px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>2F 平面 3D 模型</h1>
+  <p>依原圖推估尺寸（單位：公分）｜按「儲存配置」後，所有人打開都會看到最新配置</p>
+  <p id="sync">正在載入共享配置…</p>
+</header>
+
+<div id="view">
+  <div id="labels"></div>
+  <div id="cur">目前顯示：全層</div>
+  <div id="moveBar" hidden><span id="mvTxt"></span><button id="mvWall">貼牆</button><button id="mvDone" aria-pressed="true">完成</button></div>
+
+  <div id="edit" hidden>
+    <div class="edh"><b id="edName"></b><button id="edClose">關閉</button></div>
+    <label>名稱<input id="eN"></label>
+    <div class="grid3">
+      <label>寬<input id="eL" type="number" inputmode="numeric"></label>
+      <label>深<input id="eW" type="number" inputmode="numeric"></label>
+      <label>高<input id="eH" type="number" inputmode="numeric"></label>
+      <label>X<input id="eX" type="number" inputmode="numeric"></label>
+      <label>Y<input id="eY" type="number" inputmode="numeric"></label>
+    </div>
+    <div class="edb">
+      <button id="eMove" aria-pressed="false">移動</button>
+      <button id="eSnap">貼牆</button>
+      <button id="eRot">轉 90 度</button>
+      <button id="eReset">還原這件</button>
+      <button id="eDel" class="danger">刪除</button>
+    </div>
+    <p class="note">按「移動」後，按住框起來的家具拖曳；離牆或家具 5 公分內會自動貼齊。X、Y 會自動更新。尺寸為寬 × 深 × 高（床為寬 × 長 × 高）。</p>
+  </div>
+
+  <div id="hist" hidden>
+    <div class="edh"><b>歷史版本（最近 20 次）</b><button id="histClose">關閉</button></div>
+    <p class="note">點「載入」可以看那一版。載入後要按「儲存配置」，才會變成大家看到的版本。</p>
+    <table id="htable"></table>
+    <p class="note">儲存時使用的名字：<b id="myName">（還沒設定）</b> <button id="nameBtn">更換名字</button></p>
+  </div>
+
+  <div id="check" hidden>
+    <div class="edh"><b>走道與面積檢查</b><button id="chkClose">關閉</button></div>
+    <div class="note">最小淨距 <input id="std" type="number" value="60" style="width:90px;display:inline-block;min-height:32px"> 公分（低於此值標紅）</div>
+    <h3>每件家具最近的距離（目前顯示的範圍）</h3>
+    <table id="gtable"></table>
+    <h3>房間面積檢查</h3>
+    <p class="note">標註與模型相差超過 10% 會標紅，點列可單獨檢視該房間。標註面積可能含公設或牆，不一定等於室內面積。</p>
+    <table id="atable"></table>
+    <details>
+      <summary>哪些尺寸是估的</summary>
+      <ul>
+        <li>平面尺寸依原圖與現場照片換算，誤差約 ±10 公分。</li>
+        <li>牆高 280 公分為估計值，圖上沒有標示。</li>
+        <li>入口門 80 公分、浴室門與廁所門 70 公分、居室門 75～80 公分、門高 210 公分，都是推估。</li>
+        <li>A、B 陽台落地門在走道盡頭，寬約 114 公分、高 240 公分，為推估。</li>
+        <li>A、B 浴室約寬 135 × 長 235 公分，為推估。</li>
+        <li>家具尺寸參考一般套房配置，可依實際採購調整。A、B 衣櫃用 120 公分寬，150 公分會擋到入口門。</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<div id="bar">
+  <div class="row" id="unitRow"></div>
+  <div class="row" id="roomRow" hidden></div>
+  <div class="row">
+    <button id="saveBtn" class="save">儲存配置</button>
+    <button id="histBtn" aria-pressed="false">歷史版本</button>
+    <button data-t="wall" aria-pressed="false">牆壁降低</button>
+    <button data-t="furn" aria-pressed="true">家具</button>
+    <button data-t="open" aria-pressed="true">門窗</button>
+    <button data-t="name" aria-pressed="true">文字標示</button>
+    <button data-t="dim" aria-pressed="true">物品尺寸</button>
+    <button data-t="gap" aria-pressed="true">間距</button>
+    <button id="tMeas" aria-pressed="false">量距離</button>
+    <button id="measClr">清除量的線</button>
+    <button id="addBtn" aria-pressed="false">＋新增家具</button>
+    <button id="tCheck" aria-pressed="false">走道與面積</button>
+    <button id="resetAll" class="danger">全部還原</button>
+  </div>
+  <p id="hint"></p>
+  <div id="addMenu" hidden></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// ===== 共享配置（Supabase：floor-3d 專案，layouts 資料表；任何人只能讀取與新增，不能改刪舊紀錄）=====
+const SB_URL = 'https://gixgflqwppxkycvjvmfb.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdpeGdmbHF3cHB4a3ljdmp2bWZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5MzM1NDksImV4cCI6MjExMzUwOTU0OX0._YDlb2LcuVLACUrGf45c6ylVQ1_4vXfEGLjQ8FRQ59s';
+const FLOOR = '2F';
+const HIST_N = 20;
+
+// ===== 設定 =====
+const K = 0.01;                  // 公分 → 公尺
+const WALL_FULL = 280;           // 牆高（推估）
+const WALL_LOW = 120;            // 「牆壁降低」時的牆高
+const WALL_FOCUS_OPACITY = 0.18; // 單獨檢視時，周圍牆的透明度
+const WALL_NEAR_OPACITY = 0.6;   // 單獨檢視時，所屬範圍的牆
+const TOUCH = 10;                // 小於 10 公分視為貼齊，不標距離
+const STORE = 'floor3d-2F-draft';   // 這台電腦上尚未儲存的修改
+const STORE_META = 'floor3d-2F-meta'; // {base:目前根據的共享版本 id, dirty:有沒有未儲存修改}
+const STORE_NAME = 'floor3d-name';    // 儲存時使用的名字
+
+let focusRooms = null;
+let lowWall = false;
+let measMode = false;
+let measures = [];
+let pendingPt = null;
+let selected = null;
+let moveMode = false;            // 按了「移動」才能拖曳已選取的家具
+const SNAP = 5;                  // 自動貼齊距離（公分）
+let ptr = null;
+const show = {furn:true, open:true, name:true, dim:true, gap:true};
+
+// ===== 牆（推估，公分；X 向右，Y 向上，Y=0 為 A、B 陽台側）=====
+const wall = (n,x0,y0,x1,y1) => ({n,x0,y0,x1,y1});
+const walls = [
+  // 外牆（A、B 陽台落地門在走道盡頭：A X166–280、B X295–409）
+  wall("外牆",0,0,166,20), wall("外牆",409,0,575,20), wall("外牆",0,1265,575,1285), wall("外牆",0,0,20,1285), wall("外牆",555,0,575,1285),
+  // A、B 中間隔牆（延伸到陽台）
+  wall("隔間",280,0,295,625),
+  // A 浴室（上牆＋面向走道的側牆，側牆 Y180–250 為浴室門）
+  wall("浴室牆",20,255,166,267), wall("浴室牆",154,20,166,180), wall("浴室牆",154,250,166,267),
+  // B 浴室
+  wall("浴室牆",409,255,555,267), wall("浴室牆",409,20,421,180), wall("浴室牆",409,250,421,267),
+  // 套房與梯廳之間（入口門 A X200–280、B X330–410）
+  wall("隔間",20,619,200,631), wall("隔間",280,619,330,631), wall("隔間",410,619,555,631),
+  wall("管道柱",20,585,50,615),
+  // 電梯牆（門朝梯廳，Y690–780 為電梯門）
+  wall("電梯牆",410,631,422,690), wall("電梯牆",410,780,422,839),
+  // C 與梯廳之間（C 入口門 X330–410）
+  wall("隔間",20,839,330,851), wall("隔間",410,839,555,851),
+  // 居室與客廳之間（居室 2 門 Y860–940、居室 1 門 Y1165–1240）
+  wall("隔間",264,845,276,860), wall("隔間",264,940,276,1165), wall("隔間",264,1240,276,1265),
+  wall("隔間",20,1004,264,1016),
+  // C 廁所（門 Y1150–1220）
+  wall("隔間",380,1094,555,1106), wall("隔間",374,1094,386,1150), wall("隔間",374,1220,386,1265)
+];
+
+// ===== 房間 =====
+const WOOD = 0xd9bf98, TILE = 0xdfe5e8, PUB = 0xe6e3dd;
+const rooms = [
+  {n:"浴室（A）", rs:[[20,20,154,255]], c:TILE, a:null},
+  {n:"浴室（B）", rs:[[421,20,555,255]], c:TILE, a:null},
+  {n:"套房 A", rs:[[20,267,280,625],[166,20,280,267]], c:WOOD, a:16.91},
+  {n:"套房 B", rs:[[295,267,555,625],[295,20,409,267]], c:WOOD, a:16.91},
+  {n:"樓梯", rs:[[20,631,110,839],[110,631,200,735],[110,735,270,839]], c:PUB, a:null},
+  {n:"昇降機", rs:[[422,631,555,839]], c:PUB, a:null},
+  {n:"居室 1", rs:[[20,1016,264,1265]], c:WOOD, a:null},
+  {n:"居室 2", rs:[[20,851,264,1004]], c:WOOD, a:null},
+  {n:"客廳", rs:[[276,845,555,1094],[276,1094,374,1265]], c:WOOD, a:26.40},
+  {n:"廁所", rs:[[386,1106,555,1265]], c:TILE, a:null},
+  {n:"梯廳", rs:[[200,631,410,735],[270,735,410,839]], c:0xe9e6e0, a:null}
+];
+
+// ===== 單位 =====
+const units = [
+  {k:"A", n:"套房 A", sub:"標註 16.91 m²（5.12 坪）｜有陽台", rs:[2,0], pos:[150,446]},
+  {k:"B", n:"套房 B", sub:"標註 16.91 m²（5.12 坪）｜有陽台", rs:[3,1], pos:[425,446]},
+  {k:"C", n:"C 兩房一廳一衛", sub:"客廳標註 26.40 m²（7.99 坪）", rs:[6,7,8,9], pos:[415,1000]},
+  {k:"公共區", n:"公共區", sub:"樓梯、梯廳、電梯", rs:[4,5,10], pos:[327,735]}
+];
+
+// ===== 門窗（推估）=====
+const openings = [
+  {n:"入口門", len:80, x0:200, y0:617, x1:280, y1:633, kind:"door", h:210},
+  {n:"入口門", len:80, x0:330, y0:617, x1:410, y1:633, kind:"door", h:210},
+  {n:"電梯門", len:90, x0:408, y0:690, x1:424, y1:780, kind:"elev", h:210, v:true},
+  {n:"浴室門", len:70, x0:154, y0:180, x1:166, y1:250, kind:"door", h:210, v:true},
+  {n:"浴室門", len:70, x0:409, y0:180, x1:421, y1:250, kind:"door", h:210, v:true},
+  {n:"陽台落地門", len:114, x0:166, y0:2, x1:280, y1:18, kind:"window", h:240},
+  {n:"陽台落地門", len:114, x0:295, y0:2, x1:409, y1:18, kind:"window", h:240},
+  {n:"C 入口門", len:80, x0:330, y0:837, x1:410, y1:853, kind:"door", h:210},
+  {n:"居室門", len:80, x0:264, y0:860, x1:276, y1:940, kind:"door", h:210, v:true},
+  {n:"居室門", len:75, x0:264, y0:1165, x1:276, y1:1240, kind:"door", h:210, v:true},
+  {n:"廁所門", len:70, x0:374, y0:1150, x1:386, y1:1220, kind:"door", h:210, v:true}
+];
+
+// ===== 家具預設值 =====
+// rot 0/90/180/270；x、y 為左下角；L 為寬（床為長邊）、W 為深
+const F = (id,n,L,W,H,x,y,rot) => ({id,n,L,W,H,x,y,rot});
+const DEFAULT = [
+  // 套房 A
+  F("a1","雙人床",188,152,50,20,392,90),
+  F("a2","衣櫃",120,60,200,20,270,270),
+  F("a3","書桌",100,50,76,230,300,90),
+  F("a4","椅子",40,40,45,186,330,270),
+  F("a5","小冰箱",50,60,85,220,405,90),
+  F("a6","流理台",120,60,85,166,60,270),
+  F("a7","馬桶",65,53,80,20,110,0),
+  F("a8","洗手台",60,45,85,20,190,270),
+  F("a9","淋浴區",80,85,200,20,20,0),
+  // 套房 B（與 A 左右對稱）
+  F("b1","雙人床",188,152,50,403,392,90),
+  F("b2","衣櫃",120,60,200,495,270,90),
+  F("b3","書桌",100,50,76,295,300,90),
+  F("b4","椅子",40,40,45,349,330,90),
+  F("b5","小冰箱",50,60,85,295,405,270),
+  F("b6","流理台",120,60,85,349,60,90),
+  F("b7","馬桶",65,53,80,490,110,180),
+  F("b8","洗手台",60,45,85,510,190,90),
+  F("b9","淋浴區",80,85,200,475,20,180),
+  // C 單位
+  F("c1","雙人沙發",170,85,80,470,920,90),
+  F("c2","茶几",90,45,40,380,960,90),
+  F("c3","流理台（下嵌冰箱）",120,60,85,425,851,180),
+  F("c5","單人床",200,100,50,20,1050,270),
+  F("c6","衣櫃",120,60,200,204,1020,90),
+  F("c7","單人床",188,90,50,20,914,0),
+  F("c8","衣櫃",100,60,200,20,851,180),
+  F("c9","馬桶",65,53,80,490,1200,180),
+  F("c10","洗手台",60,45,85,420,1220,0)
+];
+const cloneDefault = () => DEFAULT.map(o => ({...o}));
+
+// 共享或本機資料都先整理成安全的格式（數字就是數字、名字最多 30 字）
+function cleanList(a){
+  if (!Array.isArray(a)) return null;
+  const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? Math.round(n*10)/10 : d; };
+  return a.filter(o => o && typeof o === 'object').slice(0, 300).map(o => ({
+    id: (typeof o.id === 'string' && o.id.length <= 20) ? o.id : null,
+    n: String(o.n ?? '家具').slice(0, 30),
+    L: Math.max(5, num(o.L, 100)), W: Math.max(5, num(o.W, 50)), H: Math.max(1, num(o.H, 75)),
+    x: num(o.x, 0), y: num(o.y, 0), rot: num(o.rot, 0)
+  }));
+}
+function lsGet(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); } catch(e) {} }
+function lsDel(k){ try { localStorage.removeItem(k); } catch(e) {} }
+let meta = (() => { try { return JSON.parse(lsGet(STORE_META)) || {base:null, dirty:false}; } catch(e) { return {base:null, dirty:false}; } })();
+function saveMeta(){ lsSet(STORE_META, JSON.stringify(meta)); }
+function loadFurn(){
+  try {
+    const s = lsGet(STORE);
+    if (s){ const a = cleanList(JSON.parse(s)); if (a) return a; }
+  } catch(e) {}
+  return cloneDefault();
+}
+// 家具有變動：先存在這台電腦，並標記「有未儲存的修改」
+function saveFurn(){
+  lsSet(STORE, JSON.stringify(furn));
+  if (!meta.dirty){ meta.dirty = true; saveMeta(); }
+  updSync();
+}
+let furn = loadFurn();
+
+// ===== 幾何工具 =====
+const normRot = r => ((Math.round(+r/90)*90 % 360) + 360) % 360;
+const fp = f => {
+  const side = normRot(f.rot) % 180 === 90;
+  const dx = side ? +f.W : +f.L, dy = side ? +f.L : +f.W;
+  return {x0:+f.x, y0:+f.y, x1:+f.x+dx, y1:+f.y+dy};
+};
+const roomBox = r => [
+  Math.min(...r.rs.map(q=>q[0])), Math.min(...r.rs.map(q=>q[1])),
+  Math.max(...r.rs.map(q=>q[2])), Math.max(...r.rs.map(q=>q[3]))
+];
+const inRoom = (p,r) => r.rs.some(q => p[0]>=q[0] && p[0]<=q[2] && p[1]>=q[1] && p[1]<=q[3]);
+function roomOf(f){
+  const A = fp(f), c = [(A.x0+A.x1)/2, (A.y0+A.y1)/2];
+  return rooms.findIndex(r => inRoom(c, r));
+}
+const inFocus = ri => focusRooms === null || focusRooms.includes(ri);
+function sameSet(rs){
+  return focusRooms !== null && focusRooms.length === rs.length && rs.every(i => focusRooms.includes(i));
+}
+function focusName(){
+  if (focusRooms === null) return '全層';
+  const u = units.find(u => sameSet(u.rs));
+  if (u) return u.n;
+  return focusRooms.map(i => rooms[i].n).join('、');
+}
+function bbox(list){
+  if (!list) return null;
+  const bs = list.map(i => roomBox(rooms[i]));
+  return [Math.min(...bs.map(b=>b[0])), Math.min(...bs.map(b=>b[1])), Math.max(...bs.map(b=>b[2])), Math.max(...bs.map(b=>b[3]))];
+}
+const inBox = (x,y,b,m) => b && x >= b[0]-m && x <= b[2]+m && y >= b[1]-m && y <= b[3]+m;
+
+// ===== 重疊檢查 =====
+const ovl = (a,b) => Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0) > 0.5 && Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0) > 0.5;
+function fpAt(f,x,y){ const A = fp(f); return {x0:x, y0:y, x1:x+A.x1-A.x0, y1:y+A.y1-A.y0}; }
+// 椅子可以收進書桌、餐桌下，不算重疊
+const tuck = (a,b) => (/椅/.test(a.n) && /桌/.test(b.n)) || (/椅/.test(b.n) && /桌/.test(a.n));
+function overlapWith(f, list){ const A = fp(f); return list.find(o => ovl(A,o)) || null; }
+// 可以放的房間：單獨檢視時限定在該範圍，否則限定在家具目前所在的房間
+function allowedFor(f){
+  if (focusRooms) return focusRooms;
+  const r = roomOf(f);
+  return r >= 0 ? [r] : rooms.map((_,i) => i);
+}
+// 從目前位置往外一圈一圈找（每 5 公分），找到最近且不重疊、仍在同一範圍內的空位
+function findFree(f, obs, allowed){
+  const x0 = +f.x, y0 = +f.y;
+  const ok = (x,y) => {
+    const B = fpAt(f,x,y);
+    if (obs.some(o => ovl(B,o))) return false;
+    const c = [(B.x0+B.x1)/2, (B.y0+B.y1)/2];
+    return allowed.some(i => inRoom(c, rooms[i]));
+  };
+  for (let r = 0; r <= 300; r += 5){
+    let best = null, bd = Infinity;
+    for (let dx = -r; dx <= r; dx += 5){
+      for (let dy = -r; dy <= r; dy += 5){
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const d = Math.hypot(dx, dy);
+        if (d < bd && ok(x0+dx, y0+dy)){ bd = d; best = [x0+dx, y0+dy]; }
+      }
+    }
+    if (best){ f.x = best[0]; f.y = best[1]; return true; }
+  }
+  return false;
+}
+function resolveOverlap(f, obs){
+  if (!overlapWith(f, obs)) return false;
+  return findFree(f, obs, allowedFor(f));
+}
+// 和牆重疊時，移到最近的空位；有移動就回傳 true
+function fixOverlap(f){
+  return resolveOverlap(f, moveObs(f).map(o => o.b));
+}
+// 壓進牆裡的家具：預設家具放回預設位置，自己新增的推出牆外
+function repairList(list){
+  list.forEach(f => {
+    if (!overlapWith(f, walls)) return;
+    const d = DEFAULT.find(x => x.id && x.id === f.id);
+    if (d){ f.x = d.x; f.y = d.y; f.rot = d.rot; }
+    if (overlapWith(f, walls)) resolveOverlap(f, walls);
+  });
+  list.forEach(f => fixOverlap(f));
+}
+repairList(furn);
+
+// 只有牆會擋住；家具可以從其他家具上拖過去（重疊會標紅提醒）
+function moveObs(f){
+  return walls.map(w => ({b:w, ref:w}));
+}
+function startOverlaps(f){ const A = fp(f); return new Set(moveObs(f).filter(o => ovl(A,o.b)).map(o => o.ref)); }
+// 拖曳：逐步移動，碰到牆就停住，只能沿著滑動
+function moveCollide(f, tx, ty, ign){
+  const obs = moveObs(f).filter(o => !(ign && ign.has(o.ref)));
+  const hit = (x,y) => { const B = fpAt(f,x,y); return obs.some(o => ovl(B,o.b)); };
+  const step = (cur, tgt, test) => {
+    while (Math.abs(tgt-cur) > 0.01){
+      const s = Math.sign(tgt-cur) * Math.min(5, Math.abs(tgt-cur));
+      if (test(cur+s)){
+        const s1 = Math.sign(s); let c = cur;
+        while (Math.abs(cur+s-c) > 1 && !test(c+s1)) c += s1;
+        return c;
+      }
+      cur += s;
+    }
+    return cur;
+  };
+  let x = +f.x, y = +f.y;
+  x = step(x, tx, nx => hit(nx, y));
+  y = step(y, ty, ny => hit(x, ny));
+  const s = snapItem(f, x, y);
+  if (!hit(s[0], s[1])){ x = s[0]; y = s[1]; }
+  f.x = Math.round(x); f.y = Math.round(y);
+}
+
+// 每件家具往前後左右四個方向，找最近的牆或家具
+function gapSegs(vis){
+  const obs = [...walls.map(w=>({...w})), ...vis.map(f=>({...fp(f), n:f.n, item:f}))];
+  const segs = [], seen = new Set(), minOf = new Map();
+  vis.forEach(f => {
+    const A = fp(f);
+    const best = {};
+    const take = (dir, d, p, q, o) => {
+      if (d < 0) return;
+      if (!best[dir] || d < best[dir].d) best[dir] = {d, p, q, n:o.n, f};
+    };
+    obs.forEach(o => {
+      if (o.item === f) return;
+      const oyLo = Math.max(A.y0,o.y0), oyHi = Math.min(A.y1,o.y1);
+      const oxLo = Math.max(A.x0,o.x0), oxHi = Math.min(A.x1,o.x1);
+      if (oyHi - oyLo > 0){
+        const ym = (oyLo+oyHi)/2;
+        if (o.x0 >= A.x1 - 0.5) take('+x', o.x0-A.x1, [A.x1,ym], [o.x0,ym], o);
+        if (o.x1 <= A.x0 + 0.5) take('-x', A.x0-o.x1, [o.x1,ym], [A.x0,ym], o);
+      }
+      if (oxHi - oxLo > 0){
+        const xm = (oxLo+oxHi)/2;
+        if (o.y0 >= A.y1 - 0.5) take('+y', o.y0-A.y1, [xm,A.y1], [xm,o.y0], o);
+        if (o.y1 <= A.y0 + 0.5) take('-y', A.y0-o.y1, [xm,o.y1], [xm,A.y0], o);
+      }
+    });
+    Object.values(best).forEach(s => {
+      if (s.d < TOUCH) return;
+      const m = minOf.get(f);
+      if (!m || s.d < m.d) minOf.set(f, s);
+      const key = [s.p, s.q].map(p => Math.round(p[0])+','+Math.round(p[1])).sort().join('|');
+      if (seen.has(key)) return;
+      seen.add(key);
+      segs.push(s);
+    });
+  });
+  // 同方向、相距不到 25 公分的虛線只留距離較短的一條
+  const horiz = s => Math.abs(s.p[1]-s.q[1]) < 0.5;
+  const span = s => horiz(s) ? [Math.min(s.p[0],s.q[0]), Math.max(s.p[0],s.q[0]), s.p[1]]
+                             : [Math.min(s.p[1],s.q[1]), Math.max(s.p[1],s.q[1]), s.p[0]];
+  const out = [];
+  segs.sort((a,b) => a.d - b.d).forEach(s => {
+    const [lo,hi,c] = span(s), h = horiz(s);
+    const dup = out.some(o => {
+      if (horiz(o) !== h) return false;
+      const [olo,ohi,oc] = span(o);
+      const ov = Math.min(hi,ohi) - Math.max(lo,olo);
+      return Math.abs(c-oc) < 25 && ov > 0.5*Math.min(hi-lo, ohi-olo);
+    });
+    if (!dup) out.push(s);
+  });
+  return {segs: out, minOf};
+}
+
+// ===== 3D 場景 =====
+const view = document.getElementById('view');
+const labBox = document.getElementById('labels');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(view.clientWidth, view.clientHeight, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+view.insertBefore(renderer.domElement, view.firstChild);
+const el = renderer.domElement;
+const scene = new THREE.Scene();
+function setBg(){
+  const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  scene.background = new THREE.Color(dark ? 0x15181b : 0xf1eee8);
+}
+setBg();
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setBg);
+const camera = new THREE.PerspectiveCamera(40, view.clientWidth/view.clientHeight, 0.1, 500);
+const controls = new THREE.OrbitControls(camera, el);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI/2 - 0.04;
+controls.minDistance = 2;
+controls.maxDistance = 45;
+controls.touches = {ONE:THREE.TOUCH.ROTATE, TWO:THREE.TOUCH.DOLLY_PAN};
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a6, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+sun.position.set(9, 18, 15);
+sun.target.position.set(2.9, 0, 6.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left:-10, right:10, top:10, bottom:-10, near:1, far:60});
+sun.shadow.bias = -0.0006;
+scene.add(sun); scene.add(sun.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60,60), new THREE.MeshStandardMaterial({color:0xe7e3dc, roughness:.9}));
+ground.rotation.x = -Math.PI/2; ground.position.set(2.9,-0.01,6.4); ground.receiveShadow = true;
+scene.add(ground);
+const group = new THREE.Group();
+scene.add(group);
+const raycaster = new THREE.Raycaster();
+
+function box(x0,y0,x1,y1,h,color,z,op){
+  const w = Math.max(Math.abs(x1-x0)*K, .005), d = Math.max(Math.abs(y1-y0)*K, .005), hh = Math.max(h*K, .005);
+  const transparent = op !== undefined && op < 1;
+  const mat = new THREE.MeshStandardMaterial({color, roughness:.85, transparent, opacity: op === undefined ? 1 : op, depthWrite: !transparent});
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mat);
+  m.position.set((x0+x1)/2*K, ((z||0)+h/2)*K, (y0+y1)/2*K);
+  m.castShadow = !transparent;
+  m.receiveShadow = true;
+  group.add(m);
+  return m;
+}
+
+// 文字標籤（網頁元素，跟著 3D 位置移動）
+let labels = [];
+function label(text, x, y, z, cls, sub){
+  const d = document.createElement('div');
+  d.className = 'lb ' + (cls || '');
+  d.textContent = text;
+  if (sub){ const s = document.createElement('small'); s.textContent = sub; d.appendChild(s); }
+  labBox.appendChild(d);
+  const o = {el:d, p:new THREE.Vector3(x*K, z*K, y*K)};
+  labels.push(o);
+  return o;
+}
+const tmpV = new THREE.Vector3();
+function updateLabels(){
+  const w = view.clientWidth, h = view.clientHeight;
+  const placed = [];
+  labels.forEach(o => {
+    tmpV.copy(o.p).project(camera);
+    if (tmpV.z > 1 || tmpV.z < -1){ o.el.style.display = 'none'; return; }
+    o.el.style.display = '';
+    if (!o.w){ o.w = o.el.offsetWidth; o.h = o.el.offsetHeight; }
+    const x = (tmpV.x+1)/2*w;
+    let y = (1-tmpV.y)/2*h;
+    // 和已放好的標籤疊在一起時，往下錯開
+    for (let k = 0; k < 8; k++){
+      const hit = placed.find(r => Math.abs(r.x - x) < (r.w + o.w)/2 + 2 && Math.abs(r.y - y) < (r.h + o.h)/2 + 1);
+      if (!hit) break;
+      y = hit.y + (hit.h + o.h)/2 + 2;
+    }
+    placed.push({x, y, w:o.w, h:o.h});
+    o.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+  });
+}
+
+// 地面上的虛線（間距與量距離）
+function dashLine(p, q, col){
+  const pts = [new THREE.Vector3(p[0]*K, .04, p[1]*K), new THREE.Vector3(q[0]*K, .04, q[1]*K)];
+  const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineDashedMaterial({color:col, dashSize:.08, gapSize:.05, depthTest:false}));
+  ln.computeLineDistances(); ln.renderOrder = 5;
+  group.add(ln);
+  const dx = q[0]-p[0], dy = q[1]-p[1], L = Math.hypot(dx,dy) || 1;
+  const nx = -dy/L*8, ny = dx/L*8;
+  [p,q].forEach(e => {
+    const t = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3((e[0]-nx)*K, .04, (e[1]-ny)*K), new THREE.Vector3((e[0]+nx)*K, .04, (e[1]+ny)*K)]),
+      new THREE.LineBasicMaterial({color:col, depthTest:false}));
+    t.renderOrder = 5; group.add(t);
+  });
+}
+
+// ===== 家具細部模型（外框仍以寬、深、高為準）=====
+const GLASS = 0x9fc6dd;
+function furnModel(f, A){
+  const r = normRot(f.rot), alongX = r % 180 === 0, flip = r >= 180;
+  const dx = A.x1-A.x0, dy = A.y1-A.y0, H = +f.H, n = f.n;
+  const P = (u0,v0,u1,v1,z0,z1,c,op) => {
+    if (flip){ [u0,u1] = [1-u1,1-u0]; [v0,v1] = [1-v1,1-v0]; }
+    let x0,x1,y0,y1;
+    if (alongX){ x0=A.x0+u0*dx; x1=A.x0+u1*dx; y0=A.y0+v0*dy; y1=A.y0+v1*dy; }
+    else { x0=A.x0+v0*dx; x1=A.x0+v1*dx; y0=A.y0+u0*dy; y1=A.y0+u1*dy; }
+    return box(Math.min(x0,x1),Math.min(y0,y1),Math.max(x0,x1),Math.max(y0,y1),z1-z0,c,z0,op);
+  };
+  const ms = [], add = m => ms.push(m);
+  if (/下嵌冰箱/.test(n)){
+    const fh = H - 8;
+    add(P(0,0,0.5,0.96,0,H-4,0xf3f1ec));
+    add(P(0.03,-0.005,0.47,0.02,6,H-8,0xfaf9f6));
+    add(P(0.44,-0.03,0.45,0,H*0.55,H*0.75,0x9aa0a6));
+    add(P(0.5,0.92,1,0.96,0,H-4,0xe4dfd6));
+    add(P(0.97,0,1,0.96,0,H-4,0xf3f1ec));
+    add(P(0.53,0.06,0.94,0.9,0,fh,0xe9edf0));
+    add(P(0.53,0.03,0.94,0.06,0,fh,0xf7f9fa));
+    add(P(0.53,0.025,0.94,0.06,fh*0.62-0.6,fh*0.62+0.6,0x9aa3ab));
+    add(P(0.58,0.0,0.7,0.03,fh*0.68,fh*0.72,0xaab3bb));
+    add(P(0,0,1,1,H-4,H,0xf6f6f4));
+    add(P(0.12,0.2,0.42,0.78,H-0.6,H+0.3,0xbfc5ca));
+    add(P(0.25,0.84,0.29,0.92,H,H+28,0xaab3bb));
+    add(P(0.58,0.2,0.9,0.8,H,H+1,0x111111));
+  } else if (/床頭櫃/.test(n)){
+    add(P(0,0.04,1,1,0,H,0xd9b98c));
+    add(P(0.04,0,0.96,0.04,H*0.55,H*0.95,0xe6cba0));
+    add(P(0.04,0,0.96,0.04,H*0.08,H*0.5,0xe6cba0));
+    add(P(0.4,-0.04,0.6,0,H*0.72,H*0.78,0x9aa0a6));
+    add(P(0.4,-0.04,0.6,0,H*0.26,H*0.32,0x9aa0a6));
+  } else if (/鞋櫃/.test(n)){
+    add(P(0,0.04,1,1,0,H,0xece6dc));
+    add(P(0.01,0,0.495,0.04,3,H-2,0xf6f1e9));
+    add(P(0.505,0,0.99,0.04,3,H-2,0xf6f1e9));
+    add(P(0.44,-0.05,0.47,0,H*0.6,H*0.8,0x9aa0a6));
+    add(P(0.53,-0.05,0.56,0,H*0.6,H*0.8,0x9aa0a6));
+  } else if (/餐桌/.test(n)){
+    add(P(0,0,1,1,H-4,H,0xc8a27a));
+    [[0.04,0.1],[0.9,0.96]].forEach(([u0,u1]) =>
+      [[0.04,0.1],[0.9,0.96]].forEach(([v0,v1]) => add(P(u0,v0,u1,v1,0,H-4,0x6b4f35))));
+  } else if (/電視櫃/.test(n)){
+    add(P(0,0,1,1,0,H,0x6b4f35));
+    add(P(0.02,-0.01,0.49,0.02,4,H-4,0x7d5f42));
+    add(P(0.51,-0.01,0.98,0.02,4,H-4,0x7d5f42));
+    add(P(0.44,0.4,0.56,0.62,H,H+4,0x222222));
+    add(P(0.48,0.55,0.52,0.6,H+4,H+12,0x222222));
+    add(P(0.1,0.52,0.9,0.6,H+10,H+80,0x111111));
+  } else if (/洗脱烘|洗衣機/.test(n)){
+    add(P(0,0.03,1,1,0,H,0xf2f4f6));
+    add(P(0,0,1,0.03,H*0.84,H*0.97,0xdfe3e7));
+    add(P(0.18,0,0.82,0.03,H*0.15,H*0.75,0x9aa3ab));
+    add(P(0.26,-0.006,0.74,0.03,H*0.22,H*0.68,0x2f3a44));
+  } else if (/床/.test(n)){
+    const fh = H*0.3;
+    add(P(0,0,1,1,0,fh,0x6b4f35));
+    add(P(0.02,0.03,0.98,0.97,fh,H,0xf4f4f0));
+    add(P(0,0,0.035,1,0,H+35,0x5a4128));
+    add(P(0.4,0.02,0.98,0.98,H,H+3,0x7d93a8));
+    if (+f.W >= 120){ add(P(0.05,0.08,0.2,0.46,H,H+9,0xffffff)); add(P(0.05,0.54,0.2,0.92,H,H+9,0xffffff)); }
+    else add(P(0.05,0.15,0.2,0.85,H,H+9,0xffffff));
+  } else if (/衣櫃/.test(n)){
+    add(P(0,0.06,1,1,0,H,0xe9dcc4));
+    add(P(0.01,0,0.495,0.06,H*0.02,H*0.98,0xf3e6cf));
+    add(P(0.505,0,0.99,0.06,H*0.02,H*0.98,0xf3e6cf));
+    add(P(0.45,-0.03,0.47,0,H*0.45,H*0.6,0x9aa0a6));
+    add(P(0.53,-0.03,0.55,0,H*0.45,H*0.6,0x9aa0a6));
+  } else if (/書桌/.test(n)){
+    add(P(0,0,1,1,H-4,H,0xd9b98c));
+    [[0.02,0.06],[0.94,0.98]].forEach(([u0,u1]) =>
+      [[0.04,0.1],[0.9,0.96]].forEach(([v0,v1]) => add(P(u0,v0,u1,v1,0,H-4,0x555555))));
+  } else if (/茶几/.test(n)){
+    add(P(0,0,1,1,H-4,H,0xc8a27a));
+    add(P(0.05,0.1,0.95,0.9,8,10,0xb08a63));
+    [[0.03,0.09],[0.91,0.97]].forEach(([u0,u1]) =>
+      [[0.06,0.18],[0.82,0.94]].forEach(([v0,v1]) => add(P(u0,v0,u1,v1,0,H-4,0x6b4f35))));
+  } else if (/椅/.test(n)){
+    add(P(0.05,0.05,0.95,0.95,H-4,H,0x6b6f73));
+    [[0.08,0.16],[0.84,0.92]].forEach(([u0,u1]) =>
+      [[0.08,0.16],[0.84,0.92]].forEach(([v0,v1]) => add(P(u0,v0,u1,v1,0,H-4,0x3a3d40))));
+    add(P(0.05,0.88,0.95,0.96,H,H+38,0x5d6166));
+  } else if (/沙發/.test(n)){
+    add(P(0,0,1,1,0,H*0.45,0x7f8c99));
+    add(P(0.07,0.02,0.495,0.78,H*0.45,H*0.58,0x93a0ad));
+    add(P(0.505,0.02,0.93,0.78,H*0.45,H*0.58,0x93a0ad));
+    add(P(0,0.78,1,1,H*0.45,H,0x6f7c89));
+    add(P(0,0,0.07,1,H*0.45,H*0.75,0x6f7c89));
+    add(P(0.93,0,1,1,H*0.45,H*0.75,0x6f7c89));
+  } else if (/冰箱/.test(n)){
+    add(P(0,0.04,1,1,0,H,0xe9edf0));
+    add(P(0,0,1,0.04,0,H,0xf4f7f9));
+    if (H > 120) add(P(0,-0.002,1,0.04,H*0.62-0.6,H*0.62+0.6,0x9aa3ab));
+    add(P(0.86,-0.04,0.9,0,H*0.45,H*0.85,0xaab3bb));
+  } else if (/流理台/.test(n)){
+    add(P(0,0,1,0.96,0,H-4,0xece6dc));
+    add(P(0.5,-0.005,0.505,0.96,4,H-8,0xc9c2b6));
+    add(P(0,0,1,1,H-4,H,0x3a3d40));
+    add(P(0.08,0.2,0.42,0.78,H-0.6,H+0.3,0xbfc5ca));
+    add(P(0.23,0.84,0.27,0.92,H,H+25,0xaab3bb));
+    add(P(0.55,0.15,0.93,0.85,H,H+1,0x111111));
+  } else if (/馬桶/.test(n)){
+    add(P(0,0.08,0.28,0.92,H*0.5,H,0xf2f2f2));
+    add(P(0.25,0.1,1,0.9,0,H*0.5,0xffffff));
+    add(P(0.3,0.14,0.98,0.86,H*0.5,H*0.53,0xe6e6e6));
+  } else if (/洗手台/.test(n)){
+    add(P(0,0,1,1,0,H-8,0xe8e2d8));
+    add(P(0,0,1,1,H-8,H,0xf2f2f2));
+    add(P(0.25,0.2,0.75,0.75,H-7.8,H-7,0xcfd6dc));
+    add(P(0.48,0.84,0.52,0.92,H,H+18,0xbfc5ca));
+  } else if (/淋浴/.test(n)){
+    add(P(0,0,1,1,0,3,0xc9d2d6));
+    add(P(0.97,0,1,1,3,H,GLASS,0.35));
+    add(P(0.45,0.45,0.55,0.55,3,3.5,0x9aa3ab));
+  } else {
+    add(box(A.x0,A.y0,A.x1,A.y1,H,0xcfc6b8,0));
+  }
+  return ms;
+}
+
+// ===== 重新繪製 =====
+function rebuild(){
+  while (group.children.length) group.remove(group.children[0]);
+  labBox.innerHTML = ''; labels = [];
+  const STD = +document.getElementById('std').value || 60;
+  const fb = bbox(focusRooms);
+  const wallH = lowWall ? WALL_LOW : WALL_FULL;
+
+  // 地板
+  rooms.forEach((r,ri) => {
+    if (!inFocus(ri)) return;
+    r.rs.forEach(q => { const m = box(q[0],q[1],q[2],q[3],2,r.c,0); m.userData.room = ri; m.castShadow = false; });
+  });
+  if (show.name){
+    rooms.forEach((r,ri) => {
+      if (!inFocus(ri) || ri === 2 || ri === 3) return;
+      const b = r.rs[0];
+      label(r.n, (b[0]+b[2])/2, (b[1]+b[3])/2, 4, 'r');
+    });
+    if (!focusRooms) units.forEach(u => label(u.k, u.pos[0], u.pos[1], 150, 'u'));
+  }
+
+  // 牆
+  walls.forEach(w => {
+    let op = 1;
+    if (fb) op = inBox((w.x0+w.x1)/2, (w.y0+w.y1)/2, fb, 15) ? WALL_NEAR_OPACITY : WALL_FOCUS_OPACITY;
+    box(w.x0,w.y0,w.x1,w.y1,wallH,0xf7f5f1,0,op);
+    if (op === 1) box(w.x0,w.y0,w.x1,w.y1,2,0x4a4d50,wallH);
+  });
+
+  // 樓梯（L 形，每階高約 20 公分：1–4 階靠 A 門往左、左側轉彎、再沿 C 側往右上樓）
+  if (inFocus(4)){
+    const sc = 0xd8d4cc;
+    const st = (x0,y0,x1,y1,h) => { const m = box(x0,y0,x1,y1,20,sc,h-20, h > wallH ? 0.35 : undefined); m.userData.room = 4; };
+    const slant = (xa, za, xb, zb, y0, y1, th, col, op) => {
+      const dx = (xb-xa)*K, dz = (zb-za)*K, L = Math.hypot(dx, dz);
+      const tr = op !== undefined && op < 1;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(L, th*K, (y1-y0)*K),
+        new THREE.MeshStandardMaterial({color:col, roughness:.85, transparent:tr, opacity: tr ? op : 1, depthWrite:!tr}));
+      m.position.set((xa+xb)/2*K, (za+zb)/2*K, (y0+y1)/2*K);
+      m.rotation.z = Math.atan2(dz, dx);
+      m.castShadow = !tr; m.receiveShadow = true; m.userData.room = 4;
+      group.add(m);
+    };
+    for (let i = 1; i <= 4; i++) st(200-22.5*i, 631, 200-22.5*(i-1), 731, 20*i);
+    slant(200, -8, 110, 52, 633, 729, 15, 0xc9c4ba);
+    slant(200, 110, 110, 170, 727, 731, 5, 0x6b6f73);
+    st(20, 631, 110, 735, 100);
+    st(20, 735, 110, 839, 120);
+    box(20, 631, 110, 839, 4, 0xc9c4ba, 76).userData.room = 4;
+    for (let k = 7; k <= 15; k++) st(110+17.8*(k-7), 739, 110+17.8*(k-6), 839, 20*k);
+    slant(110, 92, 270, 272, 741, 837, 15, 0xc9c4ba, 272 > wallH ? 0.35 : undefined);
+    slant(110, 210, 270, 390, 739, 743, 5, 0x6b6f73, 0.6);
+  }
+
+  // 門窗
+  if (show.open) openings.forEach(o => {
+    const mx = (o.x0+o.x1)/2, my = (o.y0+o.y1)/2;
+    if (fb && !inBox(mx, my, fb, 15)) return;
+    const door = o.kind !== 'window';
+    const col = o.kind === 'elev' ? 0xcfc8b8 : (door ? 0xc9a77c : GLASS), op = door ? 1 : 0.4;
+    if (o.v) box(mx-3, o.y0, mx+3, o.y1, o.h, col, 0, op);
+    else box(o.x0, my-3, o.x1, my+3, o.h, col, 0, op);
+    const fc = 0x8a7a66;
+    if (o.v){ box(mx-6,o.y0,mx+6,o.y0+4,o.h,fc,0); box(mx-6,o.y1-4,mx+6,o.y1,o.h,fc,0); box(mx-6,o.y0,mx+6,o.y1,4,fc,o.h); }
+    else { box(o.x0,my-6,o.x0+4,my+6,o.h,fc,0); box(o.x1-4,my-6,o.x1,my+6,o.h,fc,0); box(o.x0,my-6,o.x1,my+6,4,fc,o.h); }
+    if (show.dim || show.name) label(`${o.n} ${o.len} 公分`, mx, my, o.h+25, 'o');
+  });
+
+  // 家具
+  const vis = furn.filter(f => inFocus(roomOf(f)));
+  if (show.furn) vis.forEach(f => {
+    const A = fp(f);
+    furnModel(f, A).forEach(m => { m.userData.item = f; });
+    if (f === selected){
+      const bx = new THREE.Box3(new THREE.Vector3(A.x0*K, 0, A.y0*K), new THREE.Vector3(A.x1*K, (+f.H+3)*K, A.y1*K));
+      const hb = new THREE.Box3Helper(bx, moveMode ? 0xff8a00 : 0x1f6fd1);
+      hb.material.depthTest = false; hb.renderOrder = 6;
+      group.add(hb);
+    }
+    const ov = overlapWith(f, [...walls, ...vis.filter(g => g !== f && !tuck(f,g)).map(fp)]);
+    const t = [ov ? '⚠ 重疊' : '', show.name ? f.n : '', show.dim ? `${f.L}×${f.W}×${f.H}` : ''].filter(Boolean).join(' ');
+    if (t) label(t, (A.x0+A.x1)/2, (A.y0+A.y1)/2, +f.H+30, ov ? 'g' : (f === selected ? 'sel' : ''));
+  });
+
+  // 間距：單獨檢視時四方向全標，全層時只標不足的
+  const {segs, minOf} = gapSegs(vis);
+  if (show.furn && show.gap) segs.forEach(s => {
+    const bad = s.d < STD;
+    if (!fb && !bad) return;
+    dashLine(s.p, s.q, bad ? 0xd0021b : 0xb5b9bd);
+    label(`${Math.round(s.d)} 公分`, (s.p[0]+s.q[0])/2, (s.p[1]+s.q[1])/2, 5, bad ? 'g' : 'gg');
+  });
+
+  if (!fb && show.dim){
+    label("575 公分", 287, -50, 0);
+    label("1285 公分", -70, 642, 0);
+  }
+
+  // 量距離
+  measures.forEach((m,i) => {
+    dashLine(m.p, m.q, 0x1f6fd1);
+    const d = Math.round(Math.hypot(m.q[0]-m.p[0], m.q[1]-m.p[1]));
+    const o = label(`${d} 公分 ✕`, (m.p[0]+m.q[0])/2, (m.p[1]+m.q[1])/2, 10, 'm');
+    o.el.title = '點一下刪除這條線';
+    o.el.addEventListener('click', () => { measures.splice(i,1); rebuild(); });
+  });
+  if (pendingPt) label('起點', pendingPt[0], pendingPt[1], 10, 'm');
+
+  renderResults(vis, minOf, STD);
+  updateLabels();
+}
+
+function renderResults(vis, minOf, STD){
+  const grows = vis.map(f => {
+    const ov = overlapWith(f, [...walls.map(w => ({...w})), ...vis.filter(g => g !== f && !tuck(f,g)).map(g => ({...fp(g), n:g.n}))]);
+    if (ov) return `<tr><td>${esc(f.n)}</td><td class="warn">重疊</td><td>${esc(ov.n || '')}</td><td class="warn">重疊</td></tr>`;
+    const s = minOf.get(f);
+    const ok = !s || s.d >= STD;
+    return `<tr><td>${esc(f.n)}</td><td>${s ? Math.round(s.d)+' 公分' : '—'}</td><td>${s ? esc(s.n) : ''}</td><td class="${ok?'ok':'warn'}">${ok?'✓':'不足'}</td></tr>`;
+  }).join('') || `<tr><td colspan="4" class="note">此範圍沒有家具</td></tr>`;
+  document.getElementById('gtable').innerHTML =
+    `<tr><th>家具</th><th>最近距離</th><th>對象</th><th>判定</th></tr>` + grows;
+
+  const arows = rooms.map((r,i) => {
+    const calc = r.rs.reduce((s,q)=>s+(q[2]-q[0])*(q[3]-q[1]),0)/1e4;
+    const bad = r.a && Math.abs(calc-r.a)/r.a > 0.1;
+    return `<tr data-r="${i}"><td>${r.n}</td><td>${r.a ?? '—'}</td><td>${calc.toFixed(2)}</td><td class="${bad?'warn':'ok'}">${r.a ? (bad?'不符':'相符') : '—'}</td></tr>`;
+  }).join('');
+  document.getElementById('atable').innerHTML =
+    `<tr><th>房間</th><th>標註 m²</th><th>模型 m²</th><th>判定</th></tr>` + arows;
+  document.getElementById('cur').textContent = topInfo();
+}
+function topInfo(){
+  if (focusRooms === null) return '全層｜A、B 各標註 16.91 m²（5.12 坪）｜C 客廳標註 26.40 m²（7.99 坪）';
+  const u = units.find(u => sameSet(u.rs));
+  if (u) return `${u.n}｜${u.sub}`;
+  const pu = units.find(u => focusRooms.every(i => u.rs.includes(i)));
+  if (pu && focusRooms.length === 1 && rooms[focusRooms[0]].n === pu.n) return `${pu.n}｜${pu.sub}`;
+  return focusRooms.map(i => rooms[i].n).join('、') + (pu ? `｜屬於 ${pu.n}` : '');
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ===== 視角 =====
+function frame(top){
+  const fb = bbox(focusRooms);
+  let cx = 2.875, cz = 6.425, span = 13;
+  if (fb){ cx = (fb[0]+fb[2])/2*K; cz = (fb[1]+fb[3])/2*K; span = Math.max(fb[2]-fb[0], fb[3]-fb[1])*K; }
+  controls.target.set(cx, 0, cz);
+  if (top) camera.position.set(cx, Math.max(span*2.2, 6), cz+0.01);
+  else if (!fb) camera.position.set(cx+0.025, 17, cz+12.6);
+  else camera.position.set(cx, 4+span*1.1, cz+span*0.8+1.5);
+  controls.update();
+}
+
+// ===== 按鈕列 =====
+function renderBars(){
+  const activeU = units.find(u => focusRooms && focusRooms.length && focusRooms.every(i => u.rs.includes(i)));
+  document.getElementById('unitRow').innerHTML =
+    `<button data-f="all" aria-pressed="${focusRooms===null}">整層斜看</button>` +
+    `<button data-f="top" aria-pressed="false">正上方俯視</button>` +
+    units.map(u => `<button class="u-btn" data-u="${u.k}" aria-pressed="${sameSet(u.rs)}">${u.k}</button>`).join('');
+  const rr = document.getElementById('roomRow');
+  if (activeU){
+    rr.hidden = false;
+    rr.innerHTML = activeU.rs.map(i =>
+      `<button data-r="${i}" aria-pressed="${focusRooms.length===1 && focusRooms[0]===i}">${rooms[i].n}</button>`).join('');
+  } else { rr.hidden = true; rr.innerHTML = ''; }
+}
+function syncToggles(){
+  document.querySelectorAll('[data-t]').forEach(b => {
+    const t = b.dataset.t;
+    b.setAttribute('aria-pressed', t === 'wall' ? lowWall : show[t]);
+  });
+  document.getElementById('tMeas').setAttribute('aria-pressed', measMode);
+  document.getElementById('tCheck').setAttribute('aria-pressed', !document.getElementById('check').hidden);
+  document.getElementById('histBtn').setAttribute('aria-pressed', !document.getElementById('hist').hidden);
+}
+function setHint(t){ document.getElementById('hint').textContent = t; }
+function defaultHint(){
+  if (moveMode) return '移動中：按住橘色框的家具拖曳，畫面會暫時固定；離牆或家具 5 公分內會自動貼齊。按「貼牆」可直接推到最近的牆，按上方「完成」結束。';
+  if (measMode) return pendingPt
+    ? '已點第一個點，再點第二個點。會吸附牆角與家具角；點藍色數字可刪除那條線。'
+    : '量距離：點第一個點，再點第二個點。會吸附牆角與家具角。';
+  return '按 A、B、C 只看那一間，四個方向的間距都會標出（紅色是低於最小淨距）；全層時只標不足的。點家具可編輯。改好後按「儲存配置」，大家就會看到。轉動：單指拖曳（電腦左鍵）｜縮放：雙指捏合（滾輪）｜移動：雙指拖曳（右鍵）';
+}
+function quietView(){
+  show.name = false; show.dim = false; show.gap = false;
+  syncToggles();
+}
+function setFocus(list){
+  focusRooms = list ? [...list] : null;
+  if (focusRooms){ show.name = true; show.dim = true; show.gap = true; syncToggles(); }
+  else quietView();
+  renderBars(); rebuild(); frame(false);
+}
+
+// ===== 編輯面板 =====
+function fillEdit(){
+  if (!selected) return;
+  document.getElementById('edName').textContent = selected.n;
+  document.getElementById('eN').value = selected.n;
+  document.getElementById('eL').value = selected.L;
+  document.getElementById('eW').value = selected.W;
+  document.getElementById('eH').value = selected.H;
+  document.getElementById('eX').value = selected.x;
+  document.getElementById('eY').value = selected.y;
+  updMoveTxt();
+}
+function updMoveTxt(){
+  if (selected) document.getElementById('mvTxt').textContent = `移動中：${selected.n}　X ${selected.x}、Y ${selected.y}`;
+}
+function select(item){ if (item !== selected) setMove(false); selected = item; fillEdit(); document.getElementById('edit').hidden = false; rebuild(); }
+function closeEdit(){ setMove(false); selected = null; document.getElementById('edit').hidden = true; rebuild(); }
+function onEdit(){
+  if (!selected) return;
+  const v = id => document.getElementById(id).value;
+  selected.n = (v('eN') || selected.n).slice(0, 30);
+  for (const [k,id] of [['L','eL'],['W','eW'],['H','eH'],['x','eX'],['y','eY']]){
+    const num = parseFloat(v(id));
+    if (!isNaN(num)) selected[k] = num;
+  }
+  document.getElementById('edName').textContent = selected.n;
+  saveFurn(); rebuild();
+}
+['eN','eL','eW','eH','eX','eY'].forEach(id => document.getElementById(id).addEventListener('input', onEdit));
+['eL','eW','eH','eX','eY'].forEach(id => document.getElementById(id).addEventListener('change', () => {
+  if (selected && fixOverlap(selected)){
+    fillEdit(); saveFurn(); rebuild();
+    setHint('這個位置會壓進牆裡，已自動移到最近的空位。');
+  }
+}));
+document.getElementById('edClose').onclick = closeEdit;
+function setMove(on){
+  moveMode = !!on;
+  document.getElementById('eMove').setAttribute('aria-pressed', moveMode);
+  document.getElementById('moveBar').hidden = !moveMode;
+  document.getElementById('cur').hidden = moveMode;
+  document.getElementById('edit').hidden = moveMode || !selected;
+  updMoveTxt();
+  setHint(defaultHint());
+}
+// 貼牆：先移出牆，再推到最近的牆面；已貼著的那一邊不會離開，再按一次會推進角落
+function pushToWall(f){
+  resolveOverlap(f, walls);
+  const A = fp(f);
+  const obs = walls;
+  const touch = {}, cands = [];
+  obs.forEach(o => {
+    const oy = Math.min(A.y1,o.y1) - Math.max(A.y0,o.y0), ox = Math.min(A.x1,o.x1) - Math.max(A.x0,o.x0);
+    if (oy > 0){
+      if (o.x0 >= A.x1 - 0.5) cands.push({dir:'+x', d:o.x0-A.x1, mx:o.x0-A.x1, my:0});
+      if (o.x1 <= A.x0 + 0.5) cands.push({dir:'-x', d:A.x0-o.x1, mx:-(A.x0-o.x1), my:0});
+    }
+    if (ox > 0){
+      if (o.y0 >= A.y1 - 0.5) cands.push({dir:'+y', d:o.y0-A.y1, mx:0, my:o.y0-A.y1});
+      if (o.y1 <= A.y0 + 0.5) cands.push({dir:'-y', d:A.y0-o.y1, mx:0, my:-(A.y0-o.y1)});
+    }
+  });
+  cands.forEach(c => { if (c.d <= 0.5) touch[c.dir] = true; });
+  const opp = {'+x':'-x','-x':'+x','+y':'-y','-y':'+y'};
+  let best = null;
+  cands.forEach(c => {
+    if (c.d <= 0.5 || touch[opp[c.dir]]) return;
+    if (!best || c.d < best.d) best = c;
+  });
+  if (!best){ setHint('這件已經貼在牆邊了。'); return; }
+  f.x = Math.round(+f.x + best.mx);
+  f.y = Math.round(+f.y + best.my);
+}
+function doSnap(){
+  if (!selected) return;
+  pushToWall(selected);
+  fillEdit(); saveFurn(); rebuild();
+}
+document.getElementById('eMove').onclick = () => { if (!selected) return; setMove(!moveMode); rebuild(); };
+document.getElementById('mvDone').onclick = () => { setMove(false); rebuild(); };
+document.getElementById('eSnap').onclick = doSnap;
+document.getElementById('mvWall').onclick = doSnap;
+document.getElementById('eRot').onclick = () => {
+  if (!selected) return;
+  const A = fp(selected), cx = (A.x0+A.x1)/2, cy = (A.y0+A.y1)/2;
+  selected.rot = (normRot(selected.rot) + 90) % 360;
+  const B = fp(selected);
+  selected.x = Math.round(cx - (B.x1-B.x0)/2);
+  selected.y = Math.round(cy - (B.y1-B.y0)/2);
+  if (fixOverlap(selected)) setHint('轉向後會壓進牆裡，已自動移到最近的空位。');
+  fillEdit(); saveFurn(); rebuild();
+};
+document.getElementById('eReset').onclick = () => {
+  if (!selected) return;
+  const d = DEFAULT.find(x => x.id && x.id === selected.id);
+  if (!d){ setHint('這一件是你新增的，沒有預設值可還原。'); return; }
+  Object.assign(selected, {...d});
+  fillEdit(); saveFurn(); rebuild();
+};
+document.getElementById('eDel').onclick = () => {
+  if (!selected) return;
+  furn.splice(furn.indexOf(selected), 1);
+  setMove(false);
+  selected = null;
+  document.getElementById('edit').hidden = true;
+  saveFurn(); rebuild();
+};
+
+// ===== 量距離 =====
+function snapPt(p){
+  const cands = [];
+  walls.forEach(w => cands.push([w.x0,w.y0],[w.x1,w.y0],[w.x0,w.y1],[w.x1,w.y1]));
+  furn.filter(f => inFocus(roomOf(f))).forEach(f => {
+    const A = fp(f); cands.push([A.x0,A.y0],[A.x1,A.y0],[A.x0,A.y1],[A.x1,A.y1]);
+  });
+  let best = null, bd = 20;
+  cands.forEach(c => { const d = Math.hypot(c[0]-p[0], c[1]-p[1]); if (d < bd){ bd = d; best = c; } });
+  return best ? best : [Math.round(p[0]), Math.round(p[1])];
+}
+function measurePoint(p){
+  if (!p) return;
+  const q = snapPt(p);
+  if (!pendingPt) pendingPt = q;
+  else { measures.push({p:pendingPt, q}); pendingPt = null; }
+  setHint(defaultHint()); rebuild();
+}
+
+// ===== 指標：點選、拖曳、量距離 =====
+function rayFrom(e){
+  const r = el.getBoundingClientRect();
+  raycaster.setFromCamera(new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1), camera);
+  return raycaster;
+}
+function pickFirst(e){
+  const hits = rayFrom(e).intersectObjects(group.children, false)
+    .filter(h => h.object.isMesh && (h.object.userData.item || h.object.userData.room !== undefined));
+  return hits[0] || null;
+}
+function planePt(e){
+  const t = new THREE.Vector3();
+  const ok = rayFrom(e).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0), 0), t);
+  return ok ? [t.x/K, t.z/K] : null;
+}
+function snapItem(f, x, y){
+  const A0 = fp(f), w = A0.x1-A0.x0, h = A0.y1-A0.y0;
+  const obs = [...walls, ...furn.filter(g => g !== f && inFocus(roomOf(g))).map(fp)];
+  const ov = (a0,a1,b0,b1) => Math.min(a1,b1) - Math.max(a0,b0) > 0;
+  let best = null;
+  obs.forEach(o => {
+    if (!ov(y, y+h, o.y0, o.y1)) return;
+    [[o.x1 - x, o.x1], [o.x0 - (x+w), o.x0 - w]].forEach(([d,v]) => {
+      if (Math.abs(d) <= SNAP && (!best || Math.abs(d) < best.d)) best = {d:Math.abs(d), v};
+    });
+  });
+  if (best) x = best.v;
+  best = null;
+  obs.forEach(o => {
+    if (!ov(x, x+w, o.x0, o.x1)) return;
+    [[o.y1 - y, o.y1], [o.y0 - (y+h), o.y0 - h]].forEach(([d,v]) => {
+      if (Math.abs(d) <= SNAP && (!best || Math.abs(d) < best.d)) best = {d:Math.abs(d), v};
+    });
+  });
+  if (best) y = best.v;
+  return [x, y];
+}
+
+window.addEventListener('pointerdown', e => {
+  if (e.target !== el) return;
+  const hit = pickFirst(e);
+  const item = (hit && hit.object.userData.item) || null;
+  const drag = !!(item && moveMode && item === selected && !measMode);
+  ptr = {x:e.clientX, y:e.clientY, moved:false, item, drag,
+         ox:item ? +item.x : 0, oy:item ? +item.y : 0, sp: drag ? planePt(e) : null};
+  if (drag){
+    controls.enabled = false; e.stopPropagation();
+    if (fixOverlap(item)){ ptr.ox = +item.x; ptr.oy = +item.y; fillEdit(); saveFurn(); rebuild(); }
+    ptr.ign = startOverlaps(item);
+  }
+}, true);
+window.addEventListener('pointermove', e => {
+  if (!ptr) return;
+  if (!ptr.moved && Math.hypot(e.clientX-ptr.x, e.clientY-ptr.y) > 6) ptr.moved = true;
+  if (ptr.moved && ptr.drag && ptr.sp){
+    const p = planePt(e);
+    if (!p) return;
+    moveCollide(ptr.item, Math.round(ptr.ox + p[0] - ptr.sp[0]), Math.round(ptr.oy + p[1] - ptr.sp[1]), ptr.ign);
+    fillEdit();
+    rebuild();
+  }
+});
+window.addEventListener('pointercancel', () => { ptr = null; controls.enabled = true; });
+window.addEventListener('pointerup', e => {
+  if (!ptr) return;
+  const p0 = ptr; ptr = null;
+  controls.enabled = true;
+  if (p0.moved && p0.drag){ saveFurn(); return; }
+  if (e.target !== el) return;
+  if (p0.moved) return;
+  if (measMode){ measurePoint(planePt(e)); return; }
+  const hit = pickFirst(e);
+  if (hit && hit.object.userData.item){ select(hit.object.userData.item); return; }
+  if (hit && hit.object.userData.room !== undefined) setFocus([hit.object.userData.room]);
+});
+
+// ===== 按鈕事件 =====
+document.getElementById('unitRow').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.f === 'all') setFocus(null);
+  else if (b.dataset.f === 'top'){ quietView(); rebuild(); frame(true); }
+  else if (b.dataset.u){ const u = units.find(u => u.k === b.dataset.u); setFocus(u.rs); }
+});
+document.getElementById('roomRow').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.r === undefined) return;
+  setFocus([+b.dataset.r]);
+});
+document.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => {
+  const t = b.dataset.t;
+  if (t === 'wall') lowWall = !lowWall; else show[t] = !show[t];
+  syncToggles(); rebuild();
+}));
+document.getElementById('tMeas').onclick = () => {
+  measMode = !measMode; pendingPt = null;
+  if (measMode) closeEdit();
+  syncToggles(); setHint(defaultHint()); rebuild();
+};
+document.getElementById('measClr').onclick = () => { measures = []; pendingPt = null; setHint(defaultHint()); rebuild(); };
+// ===== 新增家具選單（圖示為從上往下看）=====
+const ICON = {
+  bed1:'<rect x="10" y="4" width="18" height="30" rx="2"/><rect x="13" y="7" width="12" height="5" rx="1.5"/><line x1="10" y1="15" x2="28" y2="15"/>',
+  bed2:'<rect x="5" y="4" width="28" height="30" rx="2"/><rect x="8" y="7" width="9" height="5" rx="1.5"/><rect x="21" y="7" width="9" height="5" rx="1.5"/><line x1="5" y1="15" x2="33" y2="15"/>',
+  bed3:'<rect x="3" y="4" width="32" height="30" rx="2"/><rect x="6" y="7" width="11" height="5" rx="1.5"/><rect x="21" y="7" width="11" height="5" rx="1.5"/><line x1="3" y1="15" x2="35" y2="15"/>',
+  night:'<rect x="9" y="9" width="20" height="20" rx="2"/><line x1="9" y1="19" x2="29" y2="19"/><line x1="16" y1="14" x2="22" y2="14"/><line x1="16" y1="24" x2="22" y2="24"/>',
+  ward:'<rect x="4" y="12" width="30" height="14" rx="1"/><line x1="19" y1="12" x2="19" y2="26"/><line x1="8" y1="19" x2="30" y2="19" stroke-dasharray="2 2"/><line x1="17" y1="28" x2="17" y2="30"/><line x1="21" y1="28" x2="21" y2="30"/>',
+  shoe:'<rect x="7" y="13" width="24" height="10" rx="1"/><line x1="19" y1="13" x2="19" y2="23"/><path d="M10 17h5M23 17h5"/>',
+  desk:'<rect x="4" y="9" width="30" height="13" rx="1"/><rect x="14" y="25" width="10" height="9" rx="2"/>',
+  chair:'<rect x="11" y="12" width="16" height="16" rx="2"/><line x1="11" y1="31" x2="27" y2="31"/>',
+  dining:'<rect x="10" y="10" width="18" height="18" rx="1"/><rect x="15" y="3" width="8" height="5" rx="1"/><rect x="15" y="30" width="8" height="5" rx="1"/><rect x="3" y="15" width="5" height="8" rx="1"/><rect x="30" y="15" width="5" height="8" rx="1"/>',
+  sofa:'<path d="M4 12h30v16H4z"/><path d="M8 12v12h22V12"/><line x1="19" y1="16" x2="19" y2="24"/>',
+  coffee:'<rect x="6" y="13" width="26" height="12" rx="3"/>',
+  tv:'<rect x="3" y="18" width="32" height="9" rx="1"/><line x1="8" y1="14" x2="30" y2="14"/><line x1="19" y1="14" x2="19" y2="18"/>',
+  counter:'<rect x="3" y="11" width="32" height="16" rx="1"/><rect x="6" y="14" width="10" height="10" rx="2"/><circle cx="24" cy="19" r="3"/><circle cx="30" cy="19" r="2"/>',
+  counterF:'<rect x="3" y="11" width="32" height="16" rx="1"/><rect x="6" y="14" width="10" height="10" rx="2"/><rect x="21" y="14" width="11" height="10" rx="1" stroke-dasharray="2 2"/><line x1="23" y1="20" x2="30" y2="20"/>',
+  fridgeS:'<rect x="11" y="10" width="16" height="18" rx="2"/><line x1="11" y1="25" x2="27" y2="25"/><line x1="23" y1="14" x2="23" y2="21"/>',
+  fridge:'<rect x="10" y="5" width="18" height="28" rx="2"/><line x1="10" y1="16" x2="28" y2="16"/><line x1="24" y1="8" x2="24" y2="13"/><line x1="24" y1="19" x2="24" y2="27"/>',
+  washer:'<rect x="8" y="7" width="22" height="24" rx="2"/><line x1="8" y1="12" x2="30" y2="12"/><circle cx="19" cy="21" r="6"/><circle cx="19" cy="21" r="3"/>',
+  toilet:'<rect x="11" y="4" width="16" height="7" rx="1.5"/><path d="M13 11h12v6c0 8-3 14-6 14s-6-6-6-14z"/>',
+  sink:'<rect x="6" y="10" width="26" height="18" rx="2"/><ellipse cx="19" cy="20" rx="8" ry="5"/><line x1="19" y1="10" x2="19" y2="14"/>',
+  shower:'<rect x="5" y="5" width="28" height="28" rx="1"/><line x1="33" y1="5" x2="33" y2="33" stroke-width="3"/><circle cx="19" cy="19" r="2"/><path d="M9 29L29 9" stroke-dasharray="2 3"/>',
+  box:'<rect x="8" y="8" width="22" height="22" rx="1"/><path d="M8 8l22 22M30 8L8 30" stroke-dasharray="2 3"/>'
+};
+const CATALOG = [
+  {g:'床', items:[
+    {n:'單人床', t:'3.5 尺', L:190, W:105, H:50, i:'bed1'},
+    {n:'雙人床', t:'5 尺', L:188, W:152, H:50, i:'bed2'},
+    {n:'加大雙人床', t:'6 尺', L:188, W:182, H:50, i:'bed3'},
+    {n:'床頭櫃', L:45, W:40, H:50, i:'night'}]},
+  {g:'收納', items:[
+    {n:'衣櫃', L:120, W:60, H:200, i:'ward'},
+    {n:'鞋櫃', L:80, W:35, H:100, i:'shoe'}]},
+  {g:'桌椅', items:[
+    {n:'書桌', L:100, W:50, H:76, i:'desk'},
+    {n:'椅子', L:40, W:40, H:45, i:'chair'},
+    {n:'餐桌', L:80, W:80, H:75, i:'dining'}]},
+  {g:'客廳', items:[
+    {n:'雙人沙發', L:170, W:85, H:80, i:'sofa'},
+    {n:'茶几', L:90, W:45, H:40, i:'coffee'},
+    {n:'電視櫃', t:'含電視', L:150, W:40, H:50, i:'tv'}]},
+  {g:'廚房', items:[
+    {n:'流理台', L:120, W:60, H:85, i:'counter'},
+    {n:'流理台（下嵌冰箱）', t:'內含小冰箱', L:120, W:60, H:85, i:'counterF'},
+    {n:'小冰箱', L:50, W:60, H:85, i:'fridgeS'},
+    {n:'冰箱', L:65, W:60, H:170, i:'fridge'},
+    {n:'洗脱烘', L:60, W:60, H:85, i:'washer'}]},
+  {g:'衛浴', items:[
+    {n:'馬桶', L:65, W:53, H:80, i:'toilet'},
+    {n:'洗手台', L:60, W:45, H:85, i:'sink'},
+    {n:'淋浴區', L:80, W:85, H:200, i:'shower'}]},
+  {g:'其他', items:[
+    {n:'其他物品', t:'方塊', L:100, W:50, H:75, i:'box'}]}
+];
+const addMenu = document.getElementById('addMenu');
+const ALL_ITEMS = [];
+addMenu.innerHTML = CATALOG.map(c => `<h4>${c.g}</h4>` + c.items.map(it => {
+  const k = ALL_ITEMS.push(it) - 1;
+  return `<button class="ci" data-k="${k}"><svg viewBox="0 0 38 38" aria-hidden="true">${ICON[it.i]}</svg>${it.n}${it.t ? '（'+it.t+'）' : ''}<small>${it.L}×${it.W}×${it.H}</small></button>`;
+}).join('')).join('');
+function setMenu(open){
+  addMenu.hidden = !open;
+  document.getElementById('addBtn').setAttribute('aria-pressed', open);
+}
+document.getElementById('addBtn').onclick = () => {
+  if (!focusRooms){ setHint('請先按 A、B、C 或公共區選一間，再新增家具。'); setMenu(false); return; }
+  setMenu(addMenu.hidden);
+  if (!addMenu.hidden) setHint('點選單裡的家具，會加在「' + focusName() + '」中間，再拖曳或改尺寸。');
+};
+addMenu.addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  if (!focusRooms){ setMenu(false); return; }
+  const it = ALL_ITEMS[+b.dataset.k];
+  const r = rooms[focusRooms[0]].rs[0];
+  const cx = (r[0]+r[2])/2, cy = (r[1]+r[3])/2;
+  const item = {id:null, n:it.n, L:it.L, W:it.W, H:it.H, x:Math.round(cx-it.L/2), y:Math.round(cy-it.W/2), rot:0};
+  furn.push(item); fixOverlap(item); saveFurn();
+  setMenu(false);
+  setHint(defaultHint());
+  select(item);
+});
+document.getElementById('tCheck').onclick = () => {
+  const c = document.getElementById('check');
+  c.hidden = !c.hidden;
+  if (!c.hidden) document.getElementById('hist').hidden = true;
+  syncToggles();
+};
+document.getElementById('chkClose').onclick = () => { document.getElementById('check').hidden = true; syncToggles(); };
+document.getElementById('atable').addEventListener('click', e => {
+  const r = e.target.closest('tr')?.dataset.r; if (r === undefined) return;
+  setFocus([+r]);
+});
+document.getElementById('std').addEventListener('change', rebuild);
+document.getElementById('resetAll').onclick = () => {
+  if (!confirm('要把家具全部放回最原始的預設位置嗎？（按「儲存配置」之前，不會影響別人看到的版本）')) return;
+  furn = cloneDefault();
+  selected = null; document.getElementById('edit').hidden = true;
+  measures = []; pendingPt = null;
+  saveFurn();
+  rebuild();
+};
+
+// ===== 共享配置：讀取、儲存、歷史版本 =====
+let latest = null;   // 最新一筆共享配置 {id, created_at, saved_by}
+const fmtTime = s => {
+  const d = new Date(s);
+  if (isNaN(d)) return '';
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+async function sb(path, opt = {}){
+  const res = await fetch(SB_URL + '/rest/v1/' + path, {
+    ...opt,
+    headers: {apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', ...(opt.headers || {})}
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const t = await res.text();
+  return t ? JSON.parse(t) : null;
+}
+const latestQuery = () => `layouts?floor=eq.${FLOOR}&select=id,created_at,saved_by&order=id.desc&limit=1`;
+function updSync(msg, cls){
+  const s = document.getElementById('sync');
+  if (msg){ s.textContent = msg; s.className = cls || ''; return; }
+  let t = latest ? `目前共享配置：${fmtTime(latest.created_at)} ${latest.saved_by} 儲存` : '還沒有人儲存過共享配置（目前是預設配置）';
+  if (meta.dirty) t += '｜你有尚未儲存的修改';
+  s.textContent = t;
+  s.className = meta.dirty ? 'dirty' : '';
+}
+function applyLayout(list){
+  const a = cleanList(list);
+  if (!a) return false;
+  repairList(a);
+  furn = a;
+  selected = null; setMove(false);
+  document.getElementById('edit').hidden = true;
+  lsSet(STORE, JSON.stringify(furn));
+  rebuild();
+  return true;
+}
+// 打開網頁時載入最新的共享配置
+async function loadShared(){
+  try {
+    const rows = await sb(`layouts?floor=eq.${FLOOR}&select=id,created_at,saved_by,furniture&order=id.desc&limit=1`);
+    const row = rows && rows[0];
+    if (!row){ latest = null; updSync(); return; }
+    latest = {id:row.id, created_at:row.created_at, saved_by:row.saved_by};
+    if (meta.dirty && meta.base === row.id){
+      setHint('你上次在這台電腦有尚未儲存的修改，已先顯示你的版本。要看共享版本可以按「歷史版本」載入最新那一筆。');
+    } else if (meta.dirty && !confirm(`${row.saved_by} 在 ${fmtTime(row.created_at)} 存了新的共享配置。\n\n要載入新版本嗎？（你在這台電腦尚未儲存的修改會被取代）\n\n按「取消」會保留你的修改。`)){
+      meta.base = row.id; saveMeta();
+    } else {
+      applyLayout(row.furniture);
+      meta = {base: row.id, dirty: false}; saveMeta();
+    }
+    updSync();
+  } catch(e){
+    updSync('目前連不上共享配置，修改會先存在這台電腦，連線恢復後再按「儲存配置」。', 'err');
+  }
+}
+function getName(force){
+  let n = lsGet(STORE_NAME);
+  if (!n || force){
+    n = (prompt('請輸入你的名字（儲存時會顯示，最多 20 字）', n || '') || '').trim().slice(0, 20);
+    if (!n) return null;
+    lsSet(STORE_NAME, n);
+  }
+  document.getElementById('myName').textContent = n;
+  return n;
+}
+async function saveShared(){
+  const name = getName(false);
+  if (!name){ setHint('沒有填名字，這次沒有儲存。'); return; }
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true; updSync('儲存中…');
+  try {
+    // 儲存前檢查：有沒有別人在你調整期間先存了新版本
+    const rows = await sb(latestQuery());
+    const now = rows && rows[0];
+    if (now && now.id !== meta.base){
+      if (!confirm(`${now.saved_by} 在 ${fmtTime(now.created_at)} 存過新版本。\n\n確定要用你的版本嗎？（對方的版本會留在歷史版本裡）`)){
+        latest = now; updSync(); btn.disabled = false; return;
+      }
+    }
+    const res = await sb('layouts', {method:'POST', headers:{Prefer:'return=representation'},
+      body: JSON.stringify({floor: FLOOR, saved_by: name, furniture: furn})});
+    const row = res && res[0];
+    if (row){
+      latest = {id:row.id, created_at:row.created_at, saved_by:row.saved_by};
+      meta = {base: row.id, dirty: false}; saveMeta();
+      setHint('已儲存，其他人重新整理網頁就會看到這個配置。');
+    }
+    updSync();
+    if (!document.getElementById('hist').hidden) loadHistory();
+  } catch(e){
+    updSync('儲存失敗，請確認網路後再按一次「儲存配置」。', 'err');
+  }
+  btn.disabled = false;
+}
+async function loadHistory(){
+  const t = document.getElementById('htable');
+  t.innerHTML = '<tr><td class="note">載入中…</td></tr>';
+  try {
+    const rows = await sb(`layouts?floor=eq.${FLOOR}&select=id,created_at,saved_by&order=id.desc&limit=${HIST_N}`) || [];
+    if (!rows.length){ t.innerHTML = '<tr><td class="note">還沒有人儲存過。</td></tr>'; return; }
+    t.innerHTML = '<tr><th>時間</th><th>儲存人</th><th></th></tr>' + rows.map((r,i) =>
+      `<tr><td>${esc(fmtTime(r.created_at))}${i === 0 ? '（最新）' : ''}</td><td>${esc(r.saved_by)}</td><td><button data-h="${Number(r.id)}">載入</button></td></tr>`).join('');
+    if (rows[0]) latest = {id:rows[0].id, created_at:rows[0].created_at, saved_by:rows[0].saved_by};
+    updSync();
+  } catch(e){
+    t.innerHTML = '<tr><td class="warn">連不上，請稍後再試。</td></tr>';
+  }
+}
+document.getElementById('htable').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-h]'); if (!b) return;
+  const id = Number(b.dataset.h);
+  if (meta.dirty && !confirm('載入這一版會取代你目前尚未儲存的修改，確定嗎？')) return;
+  try {
+    const rows = await sb(`layouts?id=eq.${id}&select=id,created_at,saved_by,furniture`);
+    const row = rows && rows[0];
+    if (!row || !applyLayout(row.furniture)) return;
+    const isLatest = latest && row.id === latest.id;
+    meta = {base: latest ? latest.id : row.id, dirty: !isLatest}; saveMeta();
+    setHint(isLatest ? '已載入最新的共享配置。' : `已載入 ${fmtTime(row.created_at)} ${row.saved_by} 的版本。要讓大家看到這一版，請按「儲存配置」。`);
+    updSync();
+  } catch(err){
+    setHint('載入失敗，請稍後再試。');
+  }
+});
+document.getElementById('saveBtn').onclick = saveShared;
+document.getElementById('histBtn').onclick = () => {
+  const h = document.getElementById('hist');
+  h.hidden = !h.hidden;
+  if (!h.hidden){ document.getElementById('check').hidden = true; loadHistory(); }
+  syncToggles();
+};
+document.getElementById('histClose').onclick = () => { document.getElementById('hist').hidden = true; syncToggles(); };
+document.getElementById('nameBtn').onclick = () => getName(true);
+{ const n = lsGet(STORE_NAME); if (n) document.getElementById('myName').textContent = n; }
+
+window.addEventListener('resize', () => {
+  renderer.setSize(view.clientWidth, view.clientHeight, false);
+  camera.aspect = view.clientWidth / view.clientHeight;
+  camera.updateProjectionMatrix();
+});
+
+(function loop(){
+  requestAnimationFrame(loop);
+  controls.update();
+  renderer.render(scene, camera);
+  updateLabels();
+})();
+
+// ===== 初始化 =====
+quietView();
+frame(false);
+renderBars();
+syncToggles();
+setHint(defaultHint());
+rebuild();
+updSync('正在載入共享配置…');
+loadShared();
+</script>
+</body>
+</html>
