@@ -30,7 +30,10 @@ header p{margin:2px 0 0;color:var(--mut);font-size:12.5px}
 .lb.u small{display:block;font-size:11px;font-weight:500;color:#5d6166}
 .lb.m{background:#1f6fd1;color:#fff;border:0;font-weight:700;pointer-events:auto;cursor:pointer}
 #cur{position:absolute;left:8px;top:8px;max-width:calc(100% - 16px);background:var(--panel);padding:5px 10px;border-radius:8px;font-size:13px;font-weight:700;line-height:1.4;box-shadow:0 2px 8px rgba(0,0,0,.15);z-index:2}
-#edit{position:absolute;left:8px;bottom:8px;width:min(440px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;box-shadow:0 4px 16px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px;z-index:3;max-height:50%;overflow:auto}
+#edit{position:absolute;left:8px;bottom:8px;width:min(440px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;box-shadow:0 4px 16px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px;z-index:3;max-height:calc(100% - 16px);overflow:auto}
+#edHandle{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
+#edHandle b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grip{color:var(--mut);font-size:16px;line-height:1}
 .edh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .edh b{font-size:16px}
 .grid3{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
@@ -92,7 +95,14 @@ button.u-btn[aria-pressed=true]{color:var(--onink)}
   <div id="moveBar" hidden><span id="mvTxt"></span><button id="mvWall">貼牆</button><button id="mvDone" aria-pressed="true">完成</button></div>
 
   <div id="edit" hidden>
-    <div class="edh"><b id="edName"></b><button id="edClose">關閉</button></div>
+    <div class="edh" id="edHandle"><span class="grip" aria-hidden="true">⠿</span><b id="edName"></b><button id="edClose">關閉</button></div>
+    <div class="edb">
+      <button id="eMove" aria-pressed="false">移動</button>
+      <button id="eSnap">貼牆</button>
+      <button id="eRot">轉 90 度</button>
+      <button id="eReset">還原這件</button>
+      <button id="eDel" class="danger">刪除</button>
+    </div>
     <label>名稱<input id="eN"></label>
     <div class="grid3">
       <label>寬<input id="eL" type="number" inputmode="numeric"></label>
@@ -101,14 +111,6 @@ button.u-btn[aria-pressed=true]{color:var(--onink)}
       <label>X<input id="eX" type="number" inputmode="numeric"></label>
       <label>Y<input id="eY" type="number" inputmode="numeric"></label>
     </div>
-    <div class="edb">
-      <button id="eMove" aria-pressed="false">移動</button>
-      <button id="eSnap">貼牆</button>
-      <button id="eRot">轉 90 度</button>
-      <button id="eReset">還原這件</button>
-      <button id="eDel" class="danger">刪除</button>
-    </div>
-    <p class="note">按「移動」後，按住框起來的家具拖曳；離牆或家具 5 公分內會自動貼齊。X、Y 會自動更新。尺寸為寬 × 深 × 高（床為寬 × 長 × 高）。</p>
   </div>
 
   <div id="hist" hidden>
@@ -953,6 +955,28 @@ function onEdit(){
   }
 }));
 document.getElementById('edClose').onclick = closeEdit;
+// 編輯小視窗：按住標題列拖曳，可以移到畫面任何位置
+(function(){
+  const panel = document.getElementById('edit'), handle = document.getElementById('edHandle');
+  let drag = null;
+  handle.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    const r = panel.getBoundingClientRect(), v = view.getBoundingClientRect();
+    drag = {dx: e.clientX - r.left, dy: e.clientY - r.top, v};
+    handle.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const v = drag.v, w = panel.offsetWidth, h = panel.offsetHeight;
+    const x = Math.min(Math.max(e.clientX - v.left - drag.dx, 0), Math.max(v.width - w, 0));
+    const y = Math.min(Math.max(e.clientY - v.top - drag.dy, 0), Math.max(v.height - h, 0));
+    panel.style.left = x + 'px'; panel.style.top = y + 'px'; panel.style.bottom = 'auto';
+  });
+  const end = () => { drag = null; };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+})();
 function setMove(on){
   moveMode = !!on;
   document.getElementById('eMove').setAttribute('aria-pressed', moveMode);
