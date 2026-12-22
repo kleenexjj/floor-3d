@@ -523,15 +523,15 @@ controls.maxDistance = 45;
 controls.touches = {ONE:THREE.TOUCH.ROTATE, TWO:THREE.TOUCH.DOLLY_PAN};
 scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a6, 0.75));
 const sun = new THREE.DirectionalLight(0xffffff, 0.7);
-sun.position.set(9, 18, 15);
-sun.target.position.set(2.9, 0, 6.4);
+sun.position.set(9, 18, 2);
+sun.target.position.set(2.9, 0, -6.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, {left:-10, right:10, top:10, bottom:-10, near:1, far:60});
 sun.shadow.bias = -0.0006;
 scene.add(sun); scene.add(sun.target);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(60,60), new THREE.MeshStandardMaterial({color:0xe7e3dc, roughness:.9}));
-ground.rotation.x = -Math.PI/2; ground.position.set(2.9,-0.01,6.4); ground.receiveShadow = true;
+ground.rotation.x = -Math.PI/2; ground.position.set(2.9,-0.01,-6.4); ground.receiveShadow = true;
 scene.add(ground);
 const group = new THREE.Group();
 scene.add(group);
@@ -542,7 +542,7 @@ function box(x0,y0,x1,y1,h,color,z,op){
   const transparent = op !== undefined && op < 1;
   const mat = new THREE.MeshStandardMaterial({color, roughness:.85, transparent, opacity: op === undefined ? 1 : op, depthWrite: !transparent});
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mat);
-  m.position.set((x0+x1)/2*K, ((z||0)+h/2)*K, (y0+y1)/2*K);
+  m.position.set((x0+x1)/2*K, ((z||0)+h/2)*K, -(y0+y1)/2*K);
   m.castShadow = !transparent;
   m.receiveShadow = true;
   group.add(m);
@@ -557,7 +557,7 @@ function label(text, x, y, z, cls, sub){
   d.textContent = text;
   if (sub){ const s = document.createElement('small'); s.textContent = sub; d.appendChild(s); }
   labBox.appendChild(d);
-  const o = {el:d, p:new THREE.Vector3(x*K, z*K, y*K)};
+  const o = {el:d, p:new THREE.Vector3(x*K, z*K, -y*K)};
   labels.push(o);
   return o;
 }
@@ -585,7 +585,7 @@ function updateLabels(){
 
 // 地面上的虛線（間距與量距離）
 function dashLine(p, q, col){
-  const pts = [new THREE.Vector3(p[0]*K, .04, p[1]*K), new THREE.Vector3(q[0]*K, .04, q[1]*K)];
+  const pts = [new THREE.Vector3(p[0]*K, .04, -p[1]*K), new THREE.Vector3(q[0]*K, .04, -q[1]*K)];
   const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
     new THREE.LineDashedMaterial({color:col, dashSize:.08, gapSize:.05, depthTest:false}));
   ln.computeLineDistances(); ln.renderOrder = 5;
@@ -594,7 +594,7 @@ function dashLine(p, q, col){
   const nx = -dy/L*8, ny = dx/L*8;
   [p,q].forEach(e => {
     const t = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3((e[0]-nx)*K, .04, (e[1]-ny)*K), new THREE.Vector3((e[0]+nx)*K, .04, (e[1]+ny)*K)]),
+      new THREE.Vector3((e[0]-nx)*K, .04, -(e[1]-ny)*K), new THREE.Vector3((e[0]+nx)*K, .04, -(e[1]+ny)*K)]),
       new THREE.LineBasicMaterial({color:col, depthTest:false}));
     t.renderOrder = 5; group.add(t);
   });
@@ -761,7 +761,7 @@ function rebuild(){
       const tr = op !== undefined && op < 1;
       const m = new THREE.Mesh(new THREE.BoxGeometry(L, th*K, (y1-y0)*K),
         new THREE.MeshStandardMaterial({color:col, roughness:.85, transparent:tr, opacity: tr ? op : 1, depthWrite:!tr}));
-      m.position.set((xa+xb)/2*K, (za+zb)/2*K, (y0+y1)/2*K);
+      m.position.set((xa+xb)/2*K, (za+zb)/2*K, -(y0+y1)/2*K);
       m.rotation.z = Math.atan2(dz, dx);
       m.castShadow = !tr; m.receiveShadow = true; m.userData.room = 4;
       group.add(m);
@@ -797,7 +797,7 @@ function rebuild(){
     const A = fp(f);
     furnModel(f, A).forEach(m => { m.userData.item = f; });
     if (f === selected){
-      const bx = new THREE.Box3(new THREE.Vector3(A.x0*K, 0, A.y0*K), new THREE.Vector3(A.x1*K, (+f.H+3)*K, A.y1*K));
+      const bx = new THREE.Box3(new THREE.Vector3(A.x0*K, 0, -A.y1*K), new THREE.Vector3(A.x1*K, (+f.H+3)*K, -A.y0*K));
       const hb = new THREE.Box3Helper(bx, moveMode ? 0xff8a00 : 0x1f6fd1);
       hb.material.depthTest = false; hb.renderOrder = 6;
       group.add(hb);
@@ -866,10 +866,11 @@ function topInfo(){
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 // ===== 視角 =====
+// 3D 的 z 軸 = 平面圖 Y 取負號，畫面才不會和平面圖鏡像（預設從 A、B 端往 C 看）
 function frame(top){
   const fb = bbox(focusRooms);
-  let cx = 2.875, cz = 6.425, span = 13;
-  if (fb){ cx = (fb[0]+fb[2])/2*K; cz = (fb[1]+fb[3])/2*K; span = Math.max(fb[2]-fb[0], fb[3]-fb[1])*K; }
+  let cx = 2.875, cz = -6.425, span = 13;
+  if (fb){ cx = (fb[0]+fb[2])/2*K; cz = -(fb[1]+fb[3])/2*K; span = Math.max(fb[2]-fb[0], fb[3]-fb[1])*K; }
   controls.target.set(cx, 0, cz);
   if (top) camera.position.set(cx, Math.max(span*2.2, 6), cz+0.01);
   else if (!fb) camera.position.set(cx+0.025, 17, cz+12.6);
@@ -1082,7 +1083,7 @@ function pickFirst(e){
 function planePt(e){
   const t = new THREE.Vector3();
   const ok = rayFrom(e).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0), 0), t);
-  return ok ? [t.x/K, t.z/K] : null;
+  return ok ? [t.x/K, -t.z/K] : null;
 }
 function snapItem(f, x, y){
   const A0 = fp(f), w = A0.x1-A0.x0, h = A0.y1-A0.y0;
