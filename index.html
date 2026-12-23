@@ -202,7 +202,9 @@ const show = {furn:true, open:true, name:true, dim:true, gap:true};
 const wall = (n,x0,y0,x1,y1,h) => ({n,x0,y0,x1,y1,h});
 const W2F = [
   // 外牆（A、B 陽台落地門在走道盡頭：A X166–280、B X295–409）
-  wall("外牆",0,0,166,20), wall("外牆",409,0,575,20), wall("外牆",0,1265,286,1285), wall("外牆",366,1265,575,1285), wall("外牆",0,0,20,1285), wall("外牆",555,0,575,1285),
+  wall("外牆",0,0,166,20), wall("外牆",409,0,575,20), wall("外牆",0,1265,70,1285), wall("外牆",190,1265,280,1285), wall("外牆",370,1265,575,1285), wall("外牆",0,0,20,880), wall("外牆",0,970,20,1285), wall("外牆",555,0,575,1285),
+  // 窗戶位置（只用來擋家具，不畫出來；窗台下、窗上方的牆由門窗那段畫）
+  {n:"窗",x0:70,y0:1265,x1:190,y1:1285,hide:true}, {n:"窗",x0:0,y0:880,x1:20,y1:970,hide:true},
   // 陽台（深度約 100 公分、露臺約 50 公分，皆為推估）：欄杆高 110 公分；熱水器 h:80
   wall("欄杆",0,-150,20,0,110), wall("欄杆",555,-150,575,0,110), wall("欄杆",20,-105,280,-100,110), wall("欄杆",295,-105,555,-100,110),
   wall("欄杆",280,-150,295,-100,110), wall("欄杆",0,-155,575,-150,110),
@@ -270,7 +272,10 @@ const O2F = [
   {n:"居室門", len:80, x0:264, y0:860, x1:276, y1:940, kind:"door", h:210, v:true},
   {n:"居室門", len:75, x0:264, y0:1165, x1:276, y1:1240, kind:"door", h:210, v:true},
   {n:"廁所門", len:70, x0:374, y0:1150, x1:386, y1:1220, kind:"door", h:210, v:true},
-  {n:"陽台門", len:80, x0:286, y0:1267, x1:366, y1:1283, kind:"door", h:210}
+  {n:"陽台落地門", len:90, x0:280, y0:1267, x1:370, y1:1283, kind:"window", h:240},
+  // 窗（照片目測：居室 1 靠陽台外牆、居室 2 外側牆）；sill = 窗台離地高度
+  {n:"窗", len:120, x0:70, y0:1265, x1:190, y1:1285, kind:"win", sill:75, h:155},
+  {n:"窗", len:90, x0:0, y0:880, x1:20, y1:970, kind:"win", sill:100, h:140, v:true}
 ];
 
 // ===== 家具預設值 =====
@@ -845,6 +850,7 @@ function rebuild(){
 
   // 牆
   walls.forEach(w => {
+    if (w.hide) return;
     let op = 1;
     if (fb) op = inBox((w.x0+w.x1)/2, (w.y0+w.y1)/2, fb, 15) ? WALL_NEAR_OPACITY : WALL_FOCUS_OPACITY;
     // 欄杆、熱水器有自己的高度；一般牆用牆高
@@ -853,6 +859,19 @@ function rebuild(){
     box(w.x0,w.y0,w.x1,w.y1,hh,wc,0,op);
     if (op === 1 && !w.h) box(w.x0,w.y0,w.x1,w.y1,2,0x4a4d50,wallH);
     if (w.n === "熱水器" && (show.name || show.dim) && (!fb || inBox((w.x0+w.x1)/2, (w.y0+w.y1)/2, fb, 15))) label("熱水器", (w.x0+w.x1)/2, (w.y0+w.y1)/2, w.h+20, "o");
+  });
+
+  // 窗戶：窗台下、窗上方的牆（不管門窗開關都要畫）
+  openings.filter(o => o.kind === 'win').forEach(o => {
+    const mx = (o.x0+o.x1)/2, my = (o.y0+o.y1)/2;
+    let op = 1;
+    if (fb) op = inBox(mx, my, fb, 15) ? WALL_NEAR_OPACITY : WALL_FOCUS_OPACITY;
+    box(o.x0,o.y0,o.x1,o.y1, Math.min(o.sill, wallH), 0xf7f5f1, 0, op);
+    if (o.sill + o.h < wallH) box(o.x0,o.y0,o.x1,o.y1, wallH - o.sill - o.h, 0xf7f5f1, o.sill + o.h, op);
+    if (!show.open || o.sill >= wallH){
+      const tp = Math.min(o.sill + o.h, wallH);
+      if (tp > o.sill) box(o.x0,o.y0,o.x1,o.y1, tp - o.sill, 0xf7f5f1, o.sill, op);
+    }
   });
 
   // 樓梯（L 形，每階高約 20 公分：1–4 階靠 A 門往左、左側轉彎、再沿 C 側往右上樓）
@@ -884,6 +903,24 @@ function rebuild(){
   if (show.open) openings.forEach(o => {
     const mx = (o.x0+o.x1)/2, my = (o.y0+o.y1)/2;
     if (fb && !inBox(mx, my, fb, 15)) return;
+    if (o.kind === 'win'){
+      // 黑框窗＋半透明玻璃
+      const s0 = o.sill, top = Math.min(o.sill + o.h, wallH), hh = top - s0;
+      if (hh > 0){
+        const fk = 0x2b2d30;
+        if (o.v){
+          box(mx-2,o.y0,mx+2,o.y1,hh,GLASS,s0,0.4);
+          box(mx-5,o.y0,mx+5,o.y0+4,hh,fk,s0); box(mx-5,o.y1-4,mx+5,o.y1,hh,fk,s0);
+          box(mx-5,o.y0,mx+5,o.y1,4,fk,s0); box(mx-5,o.y0,mx+5,o.y1,4,fk,top-4);
+        } else {
+          box(o.x0,my-2,o.x1,my+2,hh,GLASS,s0,0.4);
+          box(o.x0,my-5,o.x0+4,my+5,hh,fk,s0); box(o.x1-4,my-5,o.x1,my+5,hh,fk,s0);
+          box(o.x0,my-5,o.x1,my+5,4,fk,s0); box(o.x0,my-5,o.x1,my+5,4,fk,top-4);
+        }
+      }
+      if (show.dim || show.name) label(`${o.n} ${o.len} 公分`, mx, my, top+20, 'o');
+      return;
+    }
     const door = o.kind === 'door' || o.kind === 'elev';
     const col = o.kind === 'elev' ? 0xcfc8b8 : o.kind === 'gate' ? 0x9aa0a6 : (door ? 0xc9a77c : GLASS);
     const op = door ? 1 : o.kind === 'gate' ? 0.25 : 0.4;
