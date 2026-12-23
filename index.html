@@ -383,16 +383,16 @@ const W1R = [
   wall("外牆",0,310,220,322), wall("外牆",340,310,575,322),
   // 衛浴（門在右側牆靠梯廳那端）
   wall("浴室牆",170,322,182,540), wall("浴室牆",170,610,182,619),
-  // 陽台、屋頂露臺欄杆；熱水器
-  wall("欄杆",0,230,20,310,110), wall("欄杆",555,230,575,310,110), wall("欄杆",20,225,555,230,110),
-  wall("欄杆",0,0,20,225,110), wall("欄杆",555,0,575,225,110), wall("欄杆",20,0,555,5,110),
+  // 陽台＋屋頂露臺（現場影片）：中間不隔開；左右兩側灰色磁磚女兒牆，正前方低牆座＋黑框玻璃欄杆
+  wall("女兒牆",5,0,20,310,110), wall("女兒牆",555,0,570,310,110),
+  wall("玻璃欄杆",20,0,555,8,110),
   wall("熱水器",110,285,150,310,80)
 ];
 const R1R = [
   {n:"衛浴", rs:[[20,322,170,619]], c:TILE, a:null},
   {n:"套房", rs:[[182,322,555,619]], c:WOOD, a:14.16},
   {n:"陽台", rs:[[20,230,555,310]], c:0xd3d0c8, a:null},
-  {n:"屋頂露臺", rs:[[20,5,555,225]], c:0xc8c2b6, a:null},
+  {n:"屋頂露臺", rs:[[20,8,555,230]], c:0xc8c2b6, a:null},
   R2F[4], R2F[5], R2F[6], R2F[7], R2F[8], R2F[9], R2F[10], R2F[15]
 ];
 const U1R = [
@@ -900,7 +900,20 @@ function rebuild(){
     if (fb) op = inBox((w.x0+w.x1)/2, (w.y0+w.y1)/2, fb, 15) ? WALL_NEAR_OPACITY : WALL_FOCUS_OPACITY;
     // 欄杆、熱水器有自己的高度；一般牆用牆高
     const hh = w.h ? Math.min(w.h, wallH) : wallH;
-    const wc = w.n === "熱水器" ? 0xf2f2f2 : (w.n === "欄杆" ? 0xb9bdc1 : 0xf7f5f1);
+    if (w.n === "玻璃欄杆"){
+      // 低磁磚牆座 20 公分＋玻璃＋黑色扶手與立柱
+      const cb = 20, horiz = (w.x1-w.x0) >= (w.y1-w.y0);
+      box(w.x0,w.y0,w.x1,w.y1,cb,0xa9adb1,0,op);
+      box(w.x0,w.y0,w.x1,w.y1,hh-cb-5,0x9fd3e6,cb,Math.min(op,0.3));
+      box(w.x0,w.y0,w.x1,w.y1,5,0x222222,hh-5,op);
+      const len = horiz ? w.x1-w.x0 : w.y1-w.y0, n = Math.max(1, Math.round(len/120));
+      for (let i=0;i<=n;i++){
+        const t = (horiz ? w.x0 : w.y0) + Math.min(len-5, Math.max(0, len*i/n-2.5));
+        if (horiz) box(t,w.y0,t+5,w.y1,hh-cb,0x222222,cb,op); else box(w.x0,t,w.x1,t+5,hh-cb,0x222222,cb,op);
+      }
+      return;
+    }
+    const wc = w.n === "熱水器" ? 0xf2f2f2 : (w.n === "欄杆" ? 0xb9bdc1 : (w.n === "女兒牆" ? 0xa9adb1 : 0xf7f5f1));
     box(w.x0,w.y0,w.x1,w.y1,hh,wc,0,op);
     if (op === 1 && !w.h) box(w.x0,w.y0,w.x1,w.y1,2,0x4a4d50,wallH);
     if (w.n === "熱水器" && (show.name || show.dim) && (!fb || inBox((w.x0+w.x1)/2, (w.y0+w.y1)/2, fb, 15))) label("熱水器", (w.x0+w.x1)/2, (w.y0+w.y1)/2, w.h+20, "o");
