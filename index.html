@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>2F 3D 平面模型（共享版）</title>
+<title>3D 平面模型（1F、2F～5F）</title>
+<meta name="claude:search" content="Interactive 3D floor-plan model in Traditional Chinese for a small apartment building: floors 1F (two small suites, stair hall, scooter parking) and 2F–5F (suites A, B and two-bedroom unit C with balconies), editable furniture with sizes in 公分, walkway distances, measuring, and on the shared site a saved shared layout with version history.">
 <style>
 :root{--bg:#f4f2ee;--ink:#1b1d1f;--mut:#5d6166;--panel:#ffffff;--line:#dcd8d0;--btn:#eeebe5;--onbg:#1b1d1f;--onink:#ffffff;--red:#d0021b}
 @media (prefers-color-scheme: dark){:root{--bg:#15181b;--ink:#eceae6;--mut:#a7abb0;--panel:#22262a;--line:#363b40;--btn:#2c3136;--onbg:#eceae6;--onink:#15181b}}
@@ -85,7 +86,7 @@ button.u-btn[aria-pressed=true]{color:var(--onink)}
 <body>
 <header>
   <h1>2F 平面 3D 模型</h1>
-  <p>依原圖推估尺寸（單位：公分）｜按「儲存配置」後，所有人打開都會看到最新配置</p>
+  <p id="modeNote">依原圖推估尺寸（單位：公分）｜按「儲存配置」後，所有人打開都會看到最新配置</p>
   <p id="sync">正在載入共享配置…</p>
 </header>
 
@@ -143,6 +144,7 @@ button.u-btn[aria-pressed=true]{color:var(--onink)}
 </div>
 
 <div id="bar">
+  <div class="row" id="floorRow"></div>
   <div class="row" id="unitRow"></div>
   <div class="row" id="roomRow" hidden></div>
   <div class="row">
@@ -170,8 +172,8 @@ button.u-btn[aria-pressed=true]{color:var(--onink)}
 // ===== 共享配置（Supabase：floor-3d 專案，layouts 資料表；任何人只能讀取與新增，不能改刪舊紀錄）=====
 const SB_URL = 'https://gixgflqwppxkycvjvmfb.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdpeGdmbHF3cHB4a3ljdmp2bWZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5MzM1NDksImV4cCI6MjExMzUwOTU0OX0._YDlb2LcuVLACUrGf45c6ylVQ1_4vXfEGLjQ8FRQ59s';
-const FLOOR = '2F';
 const HIST_N = 20;
+const SHARED = /github\.io$/.test(location.hostname); // 只有共享網站會讀寫共享配置
 
 // ===== 設定 =====
 const K = 0.01;                  // 公分 → 公尺
@@ -180,8 +182,9 @@ const WALL_LOW = 120;            // 「牆壁降低」時的牆高
 const WALL_FOCUS_OPACITY = 0.18; // 單獨檢視時，周圍牆的透明度
 const WALL_NEAR_OPACITY = 0.6;   // 單獨檢視時，所屬範圍的牆
 const TOUCH = 10;                // 小於 10 公分視為貼齊，不標距離
-const STORE = 'floor3d-2F-draft';   // 這台電腦上尚未儲存的修改
-const STORE_META = 'floor3d-2F-meta'; // {base:目前根據的共享版本 id, dirty:有沒有未儲存修改}
+// 每個樓層各自存：這台電腦上尚未儲存的修改、{base:目前根據的共享版本 id, dirty:有沒有未儲存修改}
+const storeKey = () => 'floor3d-' + floorKey + '-draft';
+const metaKey = () => 'floor3d-' + floorKey + '-meta';
 const STORE_NAME = 'floor3d-name';    // 儲存時使用的名字
 
 let focusRooms = null;
@@ -197,7 +200,7 @@ const show = {furn:true, open:true, name:true, dim:true, gap:true};
 
 // ===== 牆（推估，公分；X 向右，Y 向上，Y=0 為 A、B 陽台側）=====
 const wall = (n,x0,y0,x1,y1,h) => ({n,x0,y0,x1,y1,h});
-const walls = [
+const W2F = [
   // 外牆（A、B 陽台落地門在走道盡頭：A X166–280、B X295–409）
   wall("外牆",0,0,166,20), wall("外牆",409,0,575,20), wall("外牆",0,1265,286,1285), wall("外牆",366,1265,575,1285), wall("外牆",0,0,20,1285), wall("外牆",555,0,575,1285),
   // 陽台（深度約 100 公分、露臺約 50 公分，皆為推估）：欄杆高 110 公分；熱水器 h:80
@@ -227,7 +230,7 @@ const walls = [
 
 // ===== 房間 =====
 const WOOD = 0xd9bf98, TILE = 0xdfe5e8, PUB = 0xe6e3dd;
-const rooms = [
+const R2F = [
   {n:"浴室（A）", rs:[[20,20,154,255]], c:TILE, a:null},
   {n:"浴室（B）", rs:[[421,20,555,255]], c:TILE, a:null},
   {n:"套房 A", rs:[[20,267,280,625],[166,20,280,267]], c:WOOD, a:16.91},
@@ -247,7 +250,7 @@ const rooms = [
 ];
 
 // ===== 單位 =====
-const units = [
+const U2F = [
   {k:"A", n:"套房 A", sub:"標註 16.91 m²（5.12 坪）｜有陽台", rs:[2,0,11,13], pos:[150,446]},
   {k:"B", n:"套房 B", sub:"標註 16.91 m²（5.12 坪）｜有陽台", rs:[3,1,12,14], pos:[425,446]},
   {k:"C", n:"C 兩房一廳一衛", sub:"客廳標註 26.40 m²（7.99 坪）", rs:[6,7,8,9,15], pos:[415,1000]},
@@ -255,7 +258,7 @@ const units = [
 ];
 
 // ===== 門窗（推估）=====
-const openings = [
+const O2F = [
   {n:"入口門", len:80, x0:200, y0:617, x1:280, y1:633, kind:"door", h:210},
   {n:"入口門", len:80, x0:330, y0:617, x1:410, y1:633, kind:"door", h:210},
   {n:"電梯門", len:90, x0:408, y0:690, x1:424, y1:780, kind:"elev", h:210, v:true},
@@ -273,7 +276,7 @@ const openings = [
 // ===== 家具預設值 =====
 // rot 0/90/180/270；x、y 為左下角；L 為寬（床為長邊）、W 為深
 const F = (id,n,L,W,H,x,y,rot) => ({id,n,L,W,H,x,y,rot});
-const DEFAULT = [
+const D2F = [
   // 套房 A
   F("a1","雙人床",188,152,50,20,392,90),
   F("a2","衣櫃",120,60,200,20,270,270),
@@ -305,6 +308,80 @@ const DEFAULT = [
   F("c9","馬桶",65,53,80,490,1200,180),
   F("c10","洗手台",60,45,85,420,1220,0)
 ];
+
+// ===== 1F（推估，座標同 2F：Y=0 為臨路側，停車空間在下、兩間小套房在上）=====
+const W1F = [
+  wall("外牆",0,0,20,1285), wall("外牆",555,0,575,1285), wall("外牆",0,1265,575,1285),
+  // 停車空間與梯廳之間（大門 X190–290）
+  wall("隔間",20,619,190,631), wall("隔間",290,619,555,631),
+  // 電梯牆（門朝梯廳）
+  wall("電梯牆",410,631,422,690), wall("電梯牆",410,780,422,839),
+  // 梯廳與小套房之間（入口門 左 X200–280、右 X295–375）
+  wall("隔間",20,839,200,851), wall("隔間",375,839,555,851),
+  // 兩間小套房中間隔牆
+  wall("隔間",280,839,295,1265),
+  // 廁所（左、右；門在側牆靠上方）
+  wall("隔間",20,1088,162,1100), wall("隔間",150,1100,162,1180), wall("隔間",150,1250,162,1265),
+  wall("隔間",413,1088,555,1100), wall("隔間",413,1100,425,1180), wall("隔間",413,1250,425,1265)
+];
+const R1F = [
+  {n:"小套房（左）", rs:[[20,851,280,1088],[162,1088,280,1265]], c:WOOD, a:15.97},
+  {n:"廁所（左）", rs:[[20,1100,150,1265]], c:TILE, a:null},
+  {n:"小套房（右）", rs:[[295,851,555,1088],[295,1088,413,1265]], c:WOOD, a:15.98},
+  {n:"廁所（右）", rs:[[425,1100,555,1265]], c:TILE, a:null},
+  {n:"樓梯", rs:[[20,631,110,839],[110,631,200,735],[110,735,270,839]], c:PUB, a:null},
+  {n:"昇降機", rs:[[422,631,555,839]], c:PUB, a:null},
+  {n:"梯廳", rs:[[200,631,410,735],[270,735,410,839]], c:0xe9e6e0, a:null},
+  {n:"停車空間", rs:[[20,20,555,619]], c:0xcfcac2, a:40.43}
+];
+const U1F = [
+  {k:"左套房", n:"小套房（左）", sub:"標註 15.97 m²（4.83 坪）", rs:[0,1], pos:[150,1000]},
+  {k:"右套房", n:"小套房（右）", sub:"標註 15.98 m²（4.83 坪）", rs:[2,3], pos:[425,1000]},
+  {k:"公共區", n:"公共區", sub:"樓梯、梯廳、電梯", rs:[4,5,6], pos:[327,735]},
+  {k:"停車", n:"停車空間", sub:"標註 40.43 m²｜16 格機車位", rs:[7], pos:[287,320]}
+];
+const O1F = [
+  {n:"入口門", len:80, x0:200, y0:837, x1:280, y1:853, kind:"door", h:210},
+  {n:"入口門", len:80, x0:295, y0:837, x1:375, y1:853, kind:"door", h:210},
+  {n:"廁所門", len:70, x0:150, y0:1180, x1:162, y1:1250, kind:"door", h:210, v:true},
+  {n:"廁所門", len:70, x0:413, y0:1180, x1:425, y1:1250, kind:"door", h:210, v:true},
+  {n:"電梯門", len:90, x0:408, y0:690, x1:424, y1:780, kind:"elev", h:210, v:true},
+  {n:"大門", len:100, x0:190, y0:617, x1:290, y1:633, kind:"door", h:210},
+  {n:"鐵捲門", len:535, x0:20, y0:2, x1:555, y1:18, kind:"gate", h:260}
+];
+const D1F = [
+  F("l1","單人床",190,105,50,20,920,0),
+  F("l2","衣櫃",120,60,200,37,851,180),
+  F("l3","流理台（下嵌冰箱）",120,60,85,220,1140,90),
+  F("l4","馬桶",65,53,80,20,1150,0),
+  F("l5","洗手台",60,45,85,20,1205,270),
+  F("r1","單人床",190,105,50,365,920,180),
+  F("r2","衣櫃",120,60,200,418,851,180),
+  F("r3","流理台（下嵌冰箱）",120,60,85,295,1140,270),
+  F("r4","馬桶",65,53,80,490,1150,180),
+  F("r5","洗手台",60,45,85,510,1205,90)
+];
+// 機車位（每格約 166×74 公分，推估），只是地面標線
+const M1F = [];
+for (let i = 0; i < 8; i++){
+  M1F.push({x0:37, y0:25+74*i, x1:203, y1:99+74*i, t:String(i+1)});
+  M1F.push({x0:373, y0:25+74*i, x1:539, y1:99+74*i, t:String(i+9)});
+}
+
+// ===== 樓層 =====
+const FLOORS = {
+  '1F': {title:'1F 平面 3D 模型', walls:W1F, rooms:R1F, units:U1F, openings:O1F, defaults:D1F, marks:M1F, stairRoom:4,
+         info:'1F｜兩間小套房各約 15.97 m²｜停車空間 40.43 m²（16 格機車位）'},
+  '2F': {title:'2F～5F 平面 3D 模型', walls:W2F, rooms:R2F, units:U2F, openings:O2F, defaults:D2F, marks:[], stairRoom:4,
+         info:'2F～5F｜A、B 各標註 16.91 m²（5.12 坪）｜C 客廳標註 26.40 m²（7.99 坪）'}
+};
+const FLOOR_ORDER = [['1F','1F'],['2F','2F～5F'],['R1F','R1F'],['R2F','R2F']];
+let floorKey = '2F', FL, walls, rooms, units, openings, DEFAULT;
+function useFloor(k){
+  if (!FLOORS[k]) k = '2F';
+  floorKey = k; FL = FLOORS[k];
+  walls = FL.walls; rooms = FL.rooms; units = FL.units; openings = FL.openings; DEFAULT = FL.defaults;
+}
 const cloneDefault = () => DEFAULT.map(o => ({...o}));
 
 // 共享或本機資料都先整理成安全的格式（數字就是數字、名字最多 30 字）
@@ -321,18 +398,20 @@ function cleanList(a){
 function lsGet(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }
 function lsSet(k, v){ try { localStorage.setItem(k, v); } catch(e) {} }
 function lsDel(k){ try { localStorage.removeItem(k); } catch(e) {} }
-let meta = (() => { try { return JSON.parse(lsGet(STORE_META)) || {base:null, dirty:false}; } catch(e) { return {base:null, dirty:false}; } })();
-function saveMeta(){ lsSet(STORE_META, JSON.stringify(meta)); }
+useFloor(lsGet('floor3d-floor') || '2F');
+function loadMeta(){ try { return JSON.parse(lsGet(metaKey())) || {base:null, dirty:false}; } catch(e) { return {base:null, dirty:false}; } }
+let meta = loadMeta();
+function saveMeta(){ lsSet(metaKey(), JSON.stringify(meta)); }
 function loadFurn(){
   try {
-    const s = lsGet(STORE);
+    const s = lsGet(storeKey());
     if (s){ const a = cleanList(JSON.parse(s)); if (a) return a; }
   } catch(e) {}
   return cloneDefault();
 }
 // 家具有變動：先存在這台電腦，並標記「有未儲存的修改」
 function saveFurn(){
-  lsSet(STORE, JSON.stringify(furn));
+  lsSet(storeKey(), JSON.stringify(furn));
   if (!meta.dirty){ meta.dirty = true; saveMeta(); }
   updSync();
 }
@@ -748,12 +827,21 @@ function rebuild(){
   });
   if (show.name){
     rooms.forEach((r,ri) => {
-      if (!inFocus(ri) || ri === 2 || ri === 3) return;
+      if (!inFocus(ri) || units.some(u => u.n === r.n)) return;
       const b = r.rs[0];
       label(r.n, (b[0]+b[2])/2, (b[1]+b[3])/2, 4, 'r');
     });
     if (!focusRooms) units.forEach(u => label(u.k, u.pos[0], u.pos[1], 150, 'u'));
   }
+
+  // 地面標線（例如機車位）
+  (FL.marks || []).forEach(m => {
+    if (fb && !inBox((m.x0+m.x1)/2, (m.y0+m.y1)/2, fb, 0)) return;
+    const yc = 0xe8b923, t = 3;
+    box(m.x0,m.y0,m.x1,m.y0+t,1,yc,2); box(m.x0,m.y1-t,m.x1,m.y1,1,yc,2);
+    box(m.x0,m.y0,m.x0+t,m.y1,1,yc,2); box(m.x1-t,m.y0,m.x1,m.y1,1,yc,2);
+    if (show.name) label(m.t, (m.x0+m.x1)/2, (m.y0+m.y1)/2, 3, 'r');
+  });
 
   // 牆
   walls.forEach(w => {
@@ -768,7 +856,7 @@ function rebuild(){
   });
 
   // 樓梯（L 形，每階高約 20 公分：1–4 階靠 A 門往左、左側轉彎、再沿 C 側往右上樓）
-  if (inFocus(4)){
+  if (FL.stairRoom >= 0 && inFocus(FL.stairRoom)){
     const sc = 0xd8d4cc;
     const st = (x0,y0,x1,y1,h) => { const m = box(x0,y0,x1,y1,20,sc,h-20, h > wallH ? 0.35 : undefined); m.userData.room = 4; };
     const slant = (xa, za, xb, zb, y0, y1, th, col, op) => {
@@ -796,8 +884,9 @@ function rebuild(){
   if (show.open) openings.forEach(o => {
     const mx = (o.x0+o.x1)/2, my = (o.y0+o.y1)/2;
     if (fb && !inBox(mx, my, fb, 15)) return;
-    const door = o.kind !== 'window';
-    const col = o.kind === 'elev' ? 0xcfc8b8 : (door ? 0xc9a77c : GLASS), op = door ? 1 : 0.4;
+    const door = o.kind === 'door' || o.kind === 'elev';
+    const col = o.kind === 'elev' ? 0xcfc8b8 : o.kind === 'gate' ? 0x9aa0a6 : (door ? 0xc9a77c : GLASS);
+    const op = door ? 1 : o.kind === 'gate' ? 0.25 : 0.4;
     if (o.v) box(mx-3, o.y0, mx+3, o.y1, o.h, col, 0, op);
     else box(o.x0, my-3, o.x1, my+3, o.h, col, 0, op);
     const fc = 0x8a7a66;
@@ -871,7 +960,7 @@ function renderResults(vis, minOf, STD){
   document.getElementById('cur').textContent = topInfo();
 }
 function topInfo(){
-  if (focusRooms === null) return '全層｜A、B 各標註 16.91 m²（5.12 坪）｜C 客廳標註 26.40 m²（7.99 坪）';
+  if (focusRooms === null) return FL.info;
   const u = units.find(u => sameSet(u.rs));
   if (u) return `${u.n}｜${u.sub}`;
   const pu = units.find(u => focusRooms.every(i => u.rs.includes(i)));
@@ -894,6 +983,11 @@ function frame(top){
 }
 
 // ===== 按鈕列 =====
+function renderFloors(){
+  document.getElementById('floorRow').innerHTML = FLOOR_ORDER.map(([k,t]) =>
+    `<button data-floor="${k}"${FLOORS[k] ? '' : ' disabled title="還沒做"'} aria-pressed="${k===floorKey}">${t}${FLOORS[k] ? '' : '（製作中）'}</button>`).join('');
+  document.querySelector('h1').textContent = FL.title;
+}
 function renderBars(){
   const activeU = units.find(u => focusRooms && focusRooms.length && focusRooms.every(i => u.rs.includes(i)));
   document.getElementById('unitRow').innerHTML =
@@ -1302,10 +1396,11 @@ async function sb(path, opt = {}){
   const t = await res.text();
   return t ? JSON.parse(t) : null;
 }
-const latestQuery = () => `layouts?floor=eq.${FLOOR}&select=id,created_at,saved_by&order=id.desc&limit=1`;
+const latestQuery = () => `layouts?floor=eq.${floorKey}&select=id,created_at,saved_by&order=id.desc&limit=1`;
 function updSync(msg, cls){
   const s = document.getElementById('sync');
   if (msg){ s.textContent = msg; s.className = cls || ''; return; }
+  if (!SHARED){ s.textContent = '要和別人共用同一份配置，請用共享網站：kleenexjj.github.io/floor-3d'; s.className = ''; return; }
   let t = latest ? `目前共享配置：${fmtTime(latest.created_at)} ${latest.saved_by} 儲存` : '還沒有人儲存過共享配置（目前是預設配置）';
   if (meta.dirty) t += '｜你有尚未儲存的修改';
   s.textContent = t;
@@ -1318,14 +1413,14 @@ function applyLayout(list){
   furn = a;
   selected = null; setMove(false);
   document.getElementById('edit').hidden = true;
-  lsSet(STORE, JSON.stringify(furn));
+  lsSet(storeKey(), JSON.stringify(furn));
   rebuild();
   return true;
 }
 // 打開網頁時載入最新的共享配置
 async function loadShared(){
   try {
-    const rows = await sb(`layouts?floor=eq.${FLOOR}&select=id,created_at,saved_by,furniture&order=id.desc&limit=1`);
+    const rows = await sb(`layouts?floor=eq.${floorKey}&select=id,created_at,saved_by,furniture&order=id.desc&limit=1`);
     const row = rows && rows[0];
     if (!row){ latest = null; updSync(); return; }
     latest = {id:row.id, created_at:row.created_at, saved_by:row.saved_by};
@@ -1367,7 +1462,7 @@ async function saveShared(){
       }
     }
     const res = await sb('layouts', {method:'POST', headers:{Prefer:'return=representation'},
-      body: JSON.stringify({floor: FLOOR, saved_by: name, furniture: furn})});
+      body: JSON.stringify({floor: floorKey, saved_by: name, furniture: furn})});
     const row = res && res[0];
     if (row){
       latest = {id:row.id, created_at:row.created_at, saved_by:row.saved_by};
@@ -1385,7 +1480,7 @@ async function loadHistory(){
   const t = document.getElementById('htable');
   t.innerHTML = '<tr><td class="note">載入中…</td></tr>';
   try {
-    const rows = await sb(`layouts?floor=eq.${FLOOR}&select=id,created_at,saved_by&order=id.desc&limit=${HIST_N}`) || [];
+    const rows = await sb(`layouts?floor=eq.${floorKey}&select=id,created_at,saved_by&order=id.desc&limit=${HIST_N}`) || [];
     if (!rows.length){ t.innerHTML = '<tr><td class="note">還沒有人儲存過。</td></tr>'; return; }
     t.innerHTML = '<tr><th>時間</th><th>儲存人</th><th></th></tr>' + rows.map((r,i) =>
       `<tr><td>${esc(fmtTime(r.created_at))}${i === 0 ? '（最新）' : ''}</td><td>${esc(r.saved_by)}</td><td><button data-h="${Number(r.id)}">載入</button></td></tr>`).join('');
@@ -1435,15 +1530,38 @@ window.addEventListener('resize', () => {
   updateLabels();
 })();
 
+// ===== 切換樓層：每層各自的家具、修改、共享版本 =====
+function switchFloor(k){
+  if (!FLOORS[k] || k === floorKey) return;
+  setMove(false); selected = null; document.getElementById('edit').hidden = true;
+  setMenu(false); measures = []; pendingPt = null;
+  document.getElementById('hist').hidden = true;
+  useFloor(k); lsSet('floor3d-floor', k);
+  meta = loadMeta(); latest = null;
+  furn = loadFurn(); repairList(furn);
+  focusRooms = null; quietView();
+  renderFloors(); renderBars(); syncToggles(); setHint(defaultHint());
+  rebuild(); frame(false);
+  if (SHARED){ updSync('正在載入共享配置…'); loadShared(); } else updSync();
+}
+document.getElementById('floorRow').addEventListener('click', e => {
+  const b = e.target.closest('button[data-floor]'); if (b) switchFloor(b.dataset.floor);
+});
+
 // ===== 初始化 =====
+renderFloors();
 quietView();
 frame(false);
 renderBars();
 syncToggles();
 setHint(defaultHint());
 rebuild();
-updSync('正在載入共享配置…');
-loadShared();
+if (SHARED){ updSync('正在載入共享配置…'); loadShared(); }
+else {
+  document.getElementById('saveBtn').hidden = true; document.getElementById('histBtn').hidden = true;
+  document.getElementById('modeNote').textContent = '依原圖推估尺寸（單位：公分）｜這個版本的修改只存在這台電腦的瀏覽器';
+  updSync();
+}
 </script>
 </body>
 </html>
