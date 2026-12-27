@@ -89,6 +89,7 @@ const R = (() => {
     M.shade = new T.MeshStandardMaterial({color:lin(0xfff3dd),emissive:lin(0xffdca8),emissiveIntensity:1.1,roughness:1,side:T.DoubleSide});
     M.lamp = new T.MeshBasicMaterial({color:new T.Color(3.2,2.9,2.4)});
     M.b1 = st(0x8c5a45,.8); M.b2 = st(0x566a66,.8); M.b3 = st(0xe6dcc8,.8);
+    M.line = st(0xe2b32a,.7); M.stair = st(0xd9d5cd,.75,0,.5);
     M.ground = new T.MeshStandardMaterial({color:lin(0xe9e4db),roughness:1,envMapIntensity:.4});
   }
 
@@ -179,7 +180,40 @@ const R = (() => {
 
   // ---------- 家具 ----------
   const MODELS = [
-    [/床頭櫃/, null],
+    [/床頭櫃/, (L,W,H) => { const k=maker(L,W);
+      [[5,5],[L-5,5],[5,W-5],[L-5,W-5]].forEach(([a,b])=>k.rod([a,b,0],[a,b,12],1.1,1.5,M.black));
+      k.box(0,2.2,L,W,11,H,1,M.oak); const m=(11+H)/2;
+      [[12.5,m-.3],[m+.3,H-2]].forEach(([a,b])=>{ k.box(1.5,.4,L-1.5,2.4,a,b,.4,M.oak); k.box(L/2-5,-1.2,L/2+5,-.4,(a+b)/2-.5,(a+b)/2+.5,.35,M.black); k.rod([L/2-4,.5,(a+b)/2],[L/2-4,-.8,(a+b)/2],.35,.35,M.black); k.rod([L/2+4,.5,(a+b)/2],[L/2+4,-.8,(a+b)/2],.35,.35,M.black); });
+      return k.g; }],
+    [/沙發/, (L,W,H) => { const k=maker(L,W), arm=Math.min(17,L*.12), n=Math.max(1,Math.round((L-2*arm)/72)), sh=H*.53, w=(L-2*arm)/n;
+      [[6,6],[L-6,6],[6,W-6],[L-6,W-6]].forEach(([a,b])=>k.rod([a,b,0],[a,b,11],1.4,2,M.walnut));
+      k.box(1,2,L-1,W-2,10,sh-13,3,M.uph); k.box(arm*.4,W-17,L-arm*.4,W,12,H-5,6,M.uph);
+      [0,L-arm].forEach(u=>k.box(u,0,u+arm,W-1,10,H*.75,5,M.uph));
+      for(let q=0;q<n;q++){ const a=arm+w*q+.3,b=arm+w*(q+1)-.3;
+        k.box(a,-.5,b,W-19,sh-14,sh,4.5,M.uph);
+        const o=k.pillow((a+b)/2,0,0,b-a-1,H-sh+13,19,0,M.uph); o.rotation.x=Math.PI/2-.2; o.position.set(0,(sh+(H-sh)/2+2)*K,(W/2-(W-25))*K); { const g=o.geometry; g.computeBoundingBox(); const c=new T.Vector3(); g.boundingBox.getCenter(c); g.translate(-c.x,-c.y,-c.z); o.position.x+=c.x; } }
+      { const o=k.pillow(0,0,0,42,42,15,0,M.pillow2), g=o.geometry; g.computeBoundingBox(); const c=new T.Vector3(); g.boundingBox.getCenter(c); g.translate(-c.x,-c.y,-c.z); o.rotation.set(Math.PI/2-.38,.12,.1); o.position.set((arm+24-L/2)*K,(sh+20)*K,(W/2-(W-40))*K); }
+      return k.g; }],
+    [/茶几/, (L,W,H) => { const k=maker(L,W);
+      k.box(0,0,L,W,H-3,H,1.4,M.oak); k.box(7,6,L-7,W-6,H*.34,H*.34+1.8,.8,M.oak);
+      [[5,5],[L-5,5],[5,W-5],[L-5,W-5]].forEach(([a,b])=>k.box(a-1.1,b-1.1,a+1.1,b+1.1,0,H-2.8,.3,M.black));
+      return k.g; }],
+    [/電視櫃/, (L,W,H) => { const k=maker(L,W), n=Math.max(2,Math.round(L/50));
+      [[8,6],[L-8,6],[8,W-6],[L-8,W-6]].forEach(([a,b])=>k.rod([a,b,0],[a,b,11],1.1,1.6,M.black));
+      k.box(0,2.2,L,W,10,H,.8,M.oak); for(let q=0;q<n;q++) k.box(L*q/n+(q?.2:1),.3,L*(q+1)/n-(q<n-1?.2:1),2.4,11,H-3.2,.35,q===Math.floor(n/2)&&n>2?M.walnut:M.oak);
+      const tw=Math.min(L*.84,125), th=tw*.565, c=L/2, v=W*.72; k.box(c-16,v-10,c+16,v+10,H,H+1.2,.5,M.black); k.box(c-3,v-1,c+3,v+3,H+1,H+10,.5,M.black);
+      k.box(c-tw/2,v-1,c+tw/2,v+2.5,H+7,H+7+th,.7,M.black); k.box(c-tw/2+.8,v-1.3,c+tw/2-.8,v-.9,H+8.2,H+6.2+th,0,M.hob);
+      return k.g; }],
+    [/鞋櫃|書櫃|斗櫃|收納櫃/, (L,W,H) => { const k=maker(L,W), n=Math.max(2,Math.round(L/42));
+      k.box(1.5,4,L-1.5,W,0,7,0,M.dark); k.box(0,2.2,L,W,7,H,.6,M.oak);
+      for(let q=0;q<n;q++){ k.box(L*q/n+.25,0,L*(q+1)/n-.25,2,7.6,H-3,.4,M.lac); const u=q%2?L*q/n+3.5:L*(q+1)/n-3.5; k.box(u-.5,-1.8,u+.5,-1,H-25,H-10,.35,M.black); k.rod([u,.2,H-23],[u,-1.4,H-23],.35,.35,M.black); k.rod([u,.2,H-12],[u,-1.4,H-12],.35,.35,M.black); }
+      return k.g; }],
+    [/洗脱烘|洗脫烘|洗衣機|烘衣機/, (L,W,H) => { const k=maker(L,W), r=Math.min(L*.33,H*.27), cu=L/2, ch=H*.45;
+      k.box(0,2.5,L,W,1,H,1.6,M.lac); k.box(.8,1,L-.8,3,3,H-12,1,M.lac); k.box(.8,1,L-.8,3,H-11.4,H-.8,.8,M.lac);
+      k.box(3,.6,L*.32,1.6,H-9.6,H-3,.4,M.lac); k.box(L*.56,.5,L*.86,1.4,H-8.6,H-4,.4,M.hob); { const o=k.rod([L*.44,-.8,H-6.2],[L*.44,1.2,H-6.2],2.6,2.8,M.chrome); }
+      const ring=(a,b,m,v)=>{ const o=k.add(new T.TorusGeometry(a*K,b*K,16,56),m); o.position.set(...k.pos(cu,v,ch)); };
+      ring(r,2,M.chrome,.6); ring(r-2.6,1.4,M.black,.4); { const o=k.add(new T.SphereGeometry((r-2)*K,40,20),M.hob); o.scale.z=.16; o.position.set(...k.pos(cu,1,ch)); }
+      return k.g; }],
     [/床/, (L,W,H) => { const k=maker(L,W), b=H*.42, dbl=W>=120;
       k.box(9,4,L-4,W-4,0,7,0,M.dark);
       k.box(4,0,L,W,6,b,1.5,M.oak);
@@ -187,7 +221,7 @@ const R = (() => {
       k.box(7,2,L-2,W-2,b,H,6,M.sheet);
       k.drape(L*.36,L-1,1,W-1,H+4,20,20,1.7,M.duvet,1.7);
       k.drape(L*.27,L*.40,1,W-1,H+6.6,17,0,1.1,M.sheet,4.2);
-      k.drape(L*.70,L*.88,.4,W-.4,H+6.3,17,0,1.1,M.throw,8.3);
+      k.drape(L*.70,L*.88,0,W,H+7.4,17,0,.9,M.throw,8.3);
       const ps=dbl?[W*.27,W*.73]:[W*.5], pw=dbl?Math.min(66,W*.43):Math.min(66,W*.72);
       ps.forEach(v=>k.pillow(27,v,H+12,40,pw,17,.42,M.pillow));
       ps.forEach((v,i)=>k.pillow(43,v+(i?-3:3)*(dbl?1:0),H+13,32,pw*.72,13,.62,M.pillow2));
@@ -202,9 +236,10 @@ const R = (() => {
       k.box(L*.18,2.2,L*.5-.3,3.4,H-10.4,H-3.8,.3,M.oak); k.box(L*.5+.3,2.2,L*.82,3.4,H-10.4,H-3.8,.3,M.oak);
       [.34,.66].forEach(u=>k.rod([L*u-4,1.4,H-7],[L*u+4,1.4,H-7],.45,.45,M.black));
       [[6,6,3,3],[L-6,6,L-3,3],[6,W-6,3,W-3],[L-6,W-6,L-3,W-3]].forEach(([a,b,c,d])=>k.rod([c,d,0],[a,b,H-10],1.1,1.7,M.black));
-      const bu=L*.16,bv=W*.7; [[24,17,2.6,M.b1],[22,16,2.2,M.b3],[20,14.5,2.8,M.b2]].reduce((h,[a,b,t,m])=>{k.box(bu-a/2+6,bv-b/2,bu+a/2+6,bv+b/2,h,h+t,.3,m);return h+t+.05;},H);
-      const lu=L*.84, lv=W*.72; k.rod([lu,lv,H],[lu,lv,H+1.5],7,7,M.black); k.rod([lu,lv,H+1],[lu,lv,H+28],.6,.6,M.black);
-      { const o=k.add(new T.CylinderGeometry(.065,.095,.15,32,1,true),M.shade,false); o.position.set(...k.pos(lu,lv,H+32)); }
+      return k.g; }],
+    [/桌/, (L,W,H) => { const k=maker(L,W);
+      k.box(0,0,L,W,H-3.2,H,1.2,M.oak); k.box(7,7,L-7,W-7,H-9,H-3,.3,M.oak);
+      [[8,8,4,4],[L-8,8,L-4,4],[8,W-8,4,W-4],[L-8,W-8,L-4,W-4]].forEach(([a,b,c,d])=>k.rod([c,d,0],[a,b,H-4],1.5,2.6,M.oak));
       return k.g; }],
     [/椅/, (L,W,H) => { const k=maker(L,W);
       k.box(1,1,L-1,W-3,H-5,H,2.4,M.seat);
@@ -256,35 +291,43 @@ const R = (() => {
       k.box(1,W*.5-13,5,W*.5+13,93,97,1.6,M.chrome);
       return k.g; }]
   ];
+  // 擺飾與燈具
+  const DECO = {
+    lamp:(L,W,H)=>{ const k=maker(L,W), c=L/2, d=W/2, r=Math.min(L,W)/2;
+      k.rod([c,d,0],[c,d,1.5],r*.74,r*.74,M.black); k.rod([c,d,1],[c,d,H*.68],.6,.6,M.black);
+      const o=k.add(new T.CylinderGeometry(r*.68*K,r*K,H*.36*K,40,1,true),M.shade,false); o.position.set(...k.pos(c,d,H*.82)); return k.g; },
+    book:(L,W,H)=>{ const k=maker(L,W), n=Math.max(1,Math.round(H/2.6)), t=H/n;
+      for(let q=0;q<n;q++){ const a=L*(1-.08*(q%3)), b=W*(1-.07*(q%3)), m=[M.b1,M.b3,M.b2][q%3], u=(L-a)/2+(q%2?.6:0), v=(W-b)/2;
+        k.box(u,v,u+a,v+b,q*t,q*t+.35,.1,m); k.box(u,v,u+a,v+b,(q+1)*t-.4,(q+1)*t-.05,.1,m); k.box(u,v,u+a,v+.4,q*t,(q+1)*t-.05,.1,m); k.box(u+.4,v+.3,u+a-.4,v+b-.4,q*t+.3,(q+1)*t-.35,0,M.sheet); } return k.g; },
+    down:(L,W,H)=>{ const k=maker(L,W), r=Math.min(L,W)/2; const a=k.add(new T.CylinderGeometry(r*K,r*K,.012,40),M.lamp,false); a.position.y=(H-.6)*K; const b=k.add(new T.TorusGeometry(r*K,.007,10,40),M.lac,false); b.rotation.x=Math.PI/2; b.position.y=(H-.4)*K; return k.g; }
+  };
+  const other=(L,W,H)=>{ const k=maker(L,W); k.box(0,0,L,W,0,H,Math.min(2,H/4),M.lac); return k.g; };
   const cache = new Map();
   function model(f){
-    const key=[f.n,f.L,f.W,f.H].join('|');
-    if(!cache.has(key)){ const d=MODELS.find(m=>m[0].test(f.n)); cache.set(key, d&&d[1]?d[1](+f.L,+f.W,+f.H,f.n):null); }
+    const key=[f.k||'',f.n,f.L,f.W,f.H].join('|');
+    if(!cache.has(key)){ const d=DECO[f.k]||(MODELS.find(m=>m[0].test(f.n))||[0,other])[1]; if(cache.size>150) cache.clear(); cache.set(key, d(+f.L,+f.W,+f.H,f.n)); }
     return cache.get(key);
   }
   function placeItem(f){
     const src=model(f); if(!src) return false;
     const o=src.clone(), A=fp(f), r=normRot(f.rot), V=(a,b,c)=>new T.Vector3(a,b,c), up=V(0,1,0);
     const [bx,bz]={0:[V(1,0,0),V(0,0,1)],90:[V(0,0,-1),V(-1,0,0)],180:[V(-1,0,0),V(0,0,-1)],270:[V(0,0,1),V(1,0,0)]}[r];
-    o.matrix.makeBasis(bx,up,bz).setPosition((A.x0+A.x1)/2*K,0,-(A.y0+A.y1)/2*K); o.matrixAutoUpdate=false;
+    o.matrix.makeBasis(bx,up,bz).setPosition((A.x0+A.x1)/2*K,(isDeco(f)?baseZ(f)*K:0),-(A.y0+A.y1)/2*K); o.matrixAutoUpdate=false;
     items.add(o); return true;
   }
 
   // ---------- 房子 ----------
-  const indoor = r => !/陽台|露臺|停車/.test(r.n), wet = r => /浴|廁/.test(r.n);
+  const indoor = r => !/陽台|露臺/.test(r.n), garage = r => /停車/.test(r.n), wet = r => /浴|廁/.test(r.n);
   const roomAt = (x,y) => rooms.findIndex((r,i)=>inFocus(i)&&inRoom([x,y],r));
   function buildShell(){
     while(shell.children.length){ const c=shell.children[0]; shell.remove(c); c.geometry.dispose(); }
-    portals=[]; lamps=[];
+    portals=[];
     const fb=bbox(focusRooms), WH=walk?WALL_FULL:(lowWall?WALL_LOW:WALL_FULL), near=(a,b)=>!fb||inBox(a,b,fb,15);
     fbox=fb||[0,-155,575,1385];
     rooms.forEach((r,ri)=>{ if(!inFocus(ri)) return;
-      r.rs.forEach(q=>{ const o=pbox(q[0]-(indoor(r)?6:0),q[1]-(indoor(r)?6:0),q[2]+(indoor(r)?6:0),q[3]+(indoor(r)?6:0),-6-ri*.02,-ri*.02,!indoor(r)?M.out:wet(r)?M.tile:M.floor,0);
+      r.rs.forEach(q=>{ const o=pbox(q[0]-(indoor(r)?6:0),q[1]-(indoor(r)?6:0),q[2]+(indoor(r)?6:0),q[3]+(indoor(r)?6:0),-6-ri*.02,-ri*.02,!indoor(r)||garage(r)?M.out:wet(r)||/梯|昇降/.test(r.n)?M.tile:M.floor,0);
         o.castShadow=walk;
         if(walk&&indoor(r)){ pbox(q[0]-6,q[1]-6,q[2]+6,q[3]+6,WH,WH+8,M.ceil,0); }
-        if(indoor(r)&&!/昇降機/.test(r.n)){ const a=(q[2]-q[0])*(q[3]-q[1]); lamps.push({q,a});
-          if(walk&&a>9000){ const cx=(q[0]+q[2])/2, cy=(q[1]+q[3])/2, num=(q[3]-q[1])>220?2:1;
-            for(let i=0;i<num;i++){ const y=num===1?cy:q[1]+(q[3]-q[1])*(i?.75:.25), c=mesh(new T.CylinderGeometry(.055,.055,.012,32),M.lamp,false); c.position.set(cx*K,(WH-.5)*K,-y*K); shell.add(c);} } }
       });
     });
     const clip=w=>fb?{...w,x0:Math.max(w.x0,fb[0]-20),y0:Math.max(w.y0,fb[1]-20),x1:Math.min(w.x1,fb[2]+20),y1:Math.min(w.y1,fb[3]+20)}:w, some=w=>w.x1-w.x0>3&&w.y1-w.y0>3;
@@ -295,7 +338,7 @@ const R = (() => {
         const a=ax==='y'?w.x0:w.y0, b=ax==='y'?w.x1:w.y1; let s=null,kind=null;
         const flush=e=>{ if(s!==null&&e-s>1){ const t=kind==='wet'?1:1.2, z=kind==='wet'?WH:8, m=kind==='wet'?M.wtile:M.skirt, p=at+(d>0?0:-t);
           ax==='y'?pbox(s,p,e,p+t,0,z,m,0,false):pbox(p,s,p+t,e,0,z,m,0,false);} s=null; };
-        for(let c=a;c<b;c+=5){ const mid=Math.min(c+2.5,b), i=ax==='y'?roomAt(mid,at+d*4):roomAt(at+d*4,mid); const kd=i<0||!indoor(rooms[i])?null:wet(rooms[i])?'wet':'dry';
+        for(let c=a;c<b;c+=5){ const mid=Math.min(c+2.5,b), i=ax==='y'?roomAt(mid,at+d*4):roomAt(at+d*4,mid); const kd=i<0||!indoor(rooms[i])||garage(rooms[i])?null:wet(rooms[i])?(tileOn(rooms[i])?'wet':null):'dry';
           if(kd!==kind){ flush(c); kind=kd; } if(kd&&s===null) s=c; } flush(b);
       }); });
     walls.filter(w=>w.h&&near((w.x0+w.x1)/2,(w.y0+w.y1)/2)).forEach(w0=>{ const w=fb?{...w0,x0:Math.max(w0.x0,fb[0]-20),x1:Math.min(w0.x1,fb[2]+15)}:w0;
@@ -335,7 +378,8 @@ const R = (() => {
         else q((a+b)/2-.3,(a+b)/2+.3,-2.5,2.5,1,top-4,M.dark,0);
       }
     });
-    if(FL.stairRoom>=0&&inFocus(FL.stairRoom)) group.children.forEach(m=>{ if(m.isMesh&&m.userData.room===4&&m.position.y>.03){ const c=mesh(m.geometry.clone(),M.lac); c.position.copy(m.position); c.rotation.copy(m.rotation); shell.add(c);} });
+    group.children.forEach(m=>{ if(!m.isMesh||!(m.userData.stair||m.userData.mark)||m.material.transparent) return;
+      const c=mesh(m.geometry.clone(),m.userData.mark?M.line:m.userData.stair===2?M.steel:M.stair); c.position.copy(m.position); c.quaternion.copy(m.quaternion); if(m.userData.mark) c.position.y-=.018; shell.add(c); });
     { const g=mesh(new T.PlaneGeometry(80,80),M.ground,false); g.rotation.x=-Math.PI/2; g.position.set(2.9,walk?-3.2:-.07,-6.4); shell.add(g); }
   }
 
@@ -346,6 +390,7 @@ const R = (() => {
     [L.win,L.cei].forEach(l=>{ l.shadow.mapSize.set(1024,1024); l.shadow.camera.near=.04; l.shadow.camera.far=20; l.shadow.bias=-.002; l.shadow.normalBias=.02; });
     rg.add(L.amb);
   }
+  const nearLamp=()=>{ const x=camera.position.x/K-Math.sin(yaw)*150, y=-camera.position.z/K+Math.cos(yaw)*150; let b=0,d=1e9; lamps.forEach((l,i)=>{ const e=Math.hypot(l.x-x,l.y-y); if(e<d){d=e;b=i;} }); return b; };
   const halton=(i,b)=>{ let f=1,r=0; while(i>0){ f/=b; r+=f*(i%b); i=Math.floor(i/b);} return r; };
   function setLights(i){   // i<0 → 即時畫面；否則第 i 次取樣
     const live=i<0, h=b=>live?.5:halton(i+1,b);
@@ -365,14 +410,14 @@ const R = (() => {
       if(portals.length){ const areas=portals.map(p=>(p.b-p.a)*(p.z1-p.z0)), sum=areas.reduce((a,b)=>a+b,0); let t=h(11)*sum,k=0; while(k<portals.length-1&&t>areas[k]){t-=areas[k];k++;}
         const p=portals[k], q=p.a+12+(p.b-p.a-24)*h(2), z=p.z0+(p.z1-p.z0)*h(3), d=p.sg*300;
         p.v?spot(L.win,p.c,q,z,p.c+d,q,z-60):spot(L.win,q,p.c,z,q,p.c+d,z-60); L.win.color.setRGB(.93,.97,1); L.win.intensity=sum/1e4*4.6; }
-      if(lamps.length){ const sum=lamps.reduce((a,b)=>a+b.a,0); let t=h(13)*sum,k=0; while(k<lamps.length-1&&t>lamps[k].a){t-=lamps[k].a;k++;}
-        if(live){ k=0; lamps.forEach((l,j)=>{ if(l.a>lamps[k].a) k=j; }); }
-        const q=lamps[k].q, m=22, x=q[0]+m+(q[2]-q[0]-2*m)*h(5), y2=q[1]+m+(q[3]-q[1]-2*m)*h(7), upw=!live&&i%3===2;
+      if(lamps.length){ const sum=lamps.length*3.4e4; let k=Math.min(lamps.length-1,Math.floor(h(13)*lamps.length));
+        if(live) k=nearLamp();
+        const q=lamps[k], m=6, pick=(c,a,b,t)=>{ const lo=Math.max(a+m,c-55), hi=Math.min(b-m,c+55); return lo<hi?lo+(hi-lo)*t:c; }, x=pick(q.x,q.q[0],q.q[2],live?.5:h(5)), y2=pick(q.y,q.q[1],q.q[3],live?.5:h(7)), upw=!live&&i%3===2;
         // 三次裡有一次從地板往上照，模擬地板反射到天花板的光
         if(upw){ spot(L.cei,x,y2,30,x,y2,200); L.cei.color.setRGB(1,.86,.70); L.cei.intensity=sum/1e4*4.4; }
         else { spot(L.cei,x,y2,WALL_FULL-14,x+.1,y2,0); L.cei.color.setRGB(1,.88,.72); L.cei.intensity=sum/1e4*(live?1.15:1.55); } }
     }
-    L.amb.color.setRGB(1,.97,.93); L.amb.groundColor.setRGB(.82,.70,.56); L.amb.intensity=walk?.30:.26;
+    L.amb.color.setRGB(1,.97,.93); L.amb.groundColor.setRGB(.82,.70,.56); L.amb.intensity=walk?(lamps.length?.30:.2):.26;
   }
 
   // ---------- 環境反射、背景 ----------
@@ -416,14 +461,14 @@ const R = (() => {
     renderer.setRenderTarget(rtS); renderer.render(scene,camera); camera.clearViewOffset();
     mAcc.uniforms.t.value=rtS.texture; mAcc.uniforms.a.value=1/(n+1); draw(mAcc,rtA); n++;
   }
-  const last=new T.Matrix4(), lastP=new T.Matrix4(); let ms=30;
-  function size(){ const s=new T.Vector2(); renderer.getDrawingBufferSize(s); const k=MOBILE?Math.min(1,1100/Math.max(s.x,s.y)):Math.min(1,2200/Math.max(s.x,s.y)); targets(Math.max(2,Math.round(s.x*k)),Math.max(2,Math.round(s.y*k))); }
+  const last=new T.Matrix4(), lastP=new T.Matrix4(); let ms=30, qual=1, slow=0;   // qual：裝置跑不快時自動降低解析度
+  function size(){ const s=new T.Vector2(); renderer.getDrawingBufferSize(s); const k=MOBILE?Math.min(1,1100/Math.max(s.x,s.y)):Math.min(1,2200/Math.max(s.x,s.y)); targets(Math.max(2,Math.round(s.x*k*qual)),Math.max(2,Math.round(s.y*k*qual))); }
   function tick(){
     if(busy) return; size(); step(); camera.updateMatrixWorld();
     if(dirty||!last.equals(camera.matrixWorld)||!lastP.equals(camera.projectionMatrix)){ last.copy(camera.matrixWorld); lastP.copy(camera.projectionMatrix); dirty=false; n=0; idle=0; live(); return; }
     if(++idle<8||n>=MAXN) return;
     const t0=performance.now(); let c=0; do { sample(); c++; } while(n<MAXN&&c<8&&performance.now()-t0<14&&ms<14);
-    ms=(performance.now()-t0)/c; if(n>=12||n===MAXN) show2(rtA);
+    ms=(performance.now()-t0)/c; slow=ms>70?slow+1:0; if(slow>=5&&qual>.55){ qual*=.75; slow=0; } if(n>=12||n===MAXN) show2(rtA);
   }
 
   // ---------- 站在房間裡 ----------
@@ -446,10 +491,15 @@ const R = (() => {
       const fb=bbox(focusRooms), d=openings.find(o=>/入口門/.test(o.n)&&inBox((o.x0+o.x1)/2,(o.y0+o.y1)/2,fb,15));
       const main=focusRooms.map(i=>rooms[i]).filter(indoor).sort((a,b)=>area(b)-area(a))[0]||rooms[focusRooms[0]];
       const c=[(Math.min(...main.rs.map(q=>q[0]))+Math.max(...main.rs.map(q=>q[2])))/2,(Math.min(...main.rs.map(q=>q[1]))+Math.max(...main.rs.map(q=>q[3])))/2];
-      let p=c; if(d){ const m=[(d.x0+d.x1)/2,(d.y0+d.y1)/2], up=roomAt(m[0],m[1]+25)>=0?1:-1; p=[m[0]+(m[0]>c[0]?14:-14),m[1]+up*26]; }
+      let p=c, tgt=[c[0],c[1]];
+      if(d){ const m=[(d.x0+d.x1)/2,(d.y0+d.y1)/2], up=roomAt(m[0],m[1]+25)>=0?1:-1; p=[m[0]+(m[0]>c[0]?14:-14),m[1]+up*26]; tgt[1]-=60*Math.sign(p[1]-c[1]); }
+      else {   // 沒有入口門的單一房間：從房門口往裡看
+        const best=openings.filter(o=>o.kind==='door').map(o=>{ const m=[(o.x0+o.x1)/2,(o.y0+o.y1)/2]; for(const g of [1,-1]){ const q=o.v?[m[0]+g*34,m[1]]:[m[0],m[1]+g*34]; if(inRoom(q,main)) return q; } return null; }).find(q=>q&&okAt(...q));
+        if(best) p=best; else if(!okAt(...p)) for(let r=20;r<200&&!okAt(...p);r+=20) for(let a=0;a<8;a++){ const q=[c[0]+Math.cos(a*.785)*r,c[1]+Math.sin(a*.785)*r]; if(okAt(...q)){p=q;break;} }
+        if(Math.hypot(p[0]-c[0],p[1]-c[1])<30){ const b=roomBox(main); tgt=b[2]-b[0]>b[3]-b[1]?[c[0]+100,c[1]]:[c[0],c[1]+100]; } }
       camera.fov=view.clientWidth<view.clientHeight?80:72; camera.near=.05; camera.updateProjectionMatrix();
       camera.position.set(p[0]*K,1.5,-p[1]*K);
-      const tx=c[0]-p[0], ty=c[1]-60*Math.sign(p[1]-c[1])-p[1]; yaw=Math.atan2(-tx,ty)+(tx<0?-.0:0); pitch=-.2; aim();
+      const tx=tgt[0]-p[0], ty=tgt[1]-p[1]; yaw=Math.atan2(-tx,ty); pitch=Math.hypot(tx,ty)<130?-.36:-.2; aim();
       quietView();
     } else { camera.fov=40; camera.near=.5; camera.updateProjectionMatrix(); camera.rotation.order='XYZ'; frame(false); }
     setHint(defaultHint()); rebuild();
@@ -460,11 +510,13 @@ const R = (() => {
   // ---------- 對外 ----------
   function build(){   // 每次重畫平面模型後呼叫
     if(!RENDER) return;
-    const key=[floorKey,focusRooms,lowWall,show.open,walk].join('/');
+    const key=[floorKey,focusRooms,lowWall,show.open,walk,cfg.filter(c=>c.k==='notile').map(c=>c.n)].join('/');
     if(key!==shellKey){ shellKey=key; buildShell(); }
     while(items.children.length) items.remove(items.children[0]);
-    const done=new Set(); if(show.furn) furn.forEach(f=>{ if(inFocus(roomOf(f))&&placeItem(f)) done.add(f); });
-    group.children.forEach(m=>{ if(!m.isMesh) return; const f=m.userData.item; m.visible=!!(f&&!done.has(f)); if(m.visible) m.material.color.convertSRGBToLinear(); });
+    lamps=[]; furn.forEach(f=>{ const ri=roomOf(f); if(ri<0||!inFocus(ri)) return;
+      if(f.k==='down'){ const A=fp(f),x=(A.x0+A.x1)/2,y=(A.y0+A.y1)/2; lamps.push({x,y,q:rooms[ri].rs.find(q=>x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3])}); if(walk) placeItem(f); }
+      else if(show.furn) placeItem(f); });
+    group.children.forEach(m=>{ if(!m.isMesh) return; m.visible=false; });
     scene.background=walk?null:bgDoll; bgWalk.visible=walk; dirty=true;
   }
   function set(on){
