@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>360 導覽</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#e9e4db;font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#2b2926}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#view:active{cursor:grabbing}
+#view canvas{display:block}
+#fade{position:fixed;inset:0;background:#e9e4db;opacity:0;pointer-events:none;transition:opacity .25s}
+#fade.on{opacity:1}
+#marks{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.go{position:absolute;left:0;top:0;pointer-events:auto;border:0;background:none;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit;cursor:pointer}
+.go i{width:50px;height:26px;border-radius:50%;border:3px solid #fff;background:rgba(255,255,255,.38);box-shadow:0 1px 8px rgba(0,0,0,.4)}
+.go span{background:#fff;border-radius:6px;padding:4px 10px;font-size:15px;font-weight:600;box-shadow:0 1px 6px rgba(0,0,0,.3);white-space:nowrap}
+.tag{position:absolute;left:0;top:0;background:rgba(43,41,38,.82);color:#fff;border-radius:5px;padding:3px 8px;font-size:13px;line-height:1.35;text-align:center;white-space:nowrap}
+#top{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+#top>div{background:rgba(255,255,255,.93);border-radius:8px;padding:7px 11px;font-size:13px;line-height:1.45}
+#top b{display:block;font-size:16px}
+#note{white-space:nowrap}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;gap:7px;pointer-events:none}
+#bar button{pointer-events:auto;font:inherit;font-size:15px;min-height:42px;padding:8px 14px;border-radius:8px;border:0;background:rgba(255,255,255,.95);color:#2b2926;cursor:pointer;box-shadow:0 1px 5px rgba(0,0,0,.18)}
+#bar button[aria-pressed=true]{background:#2b2926;color:#fff}
+#bar button:focus-visible,.go:focus-visible{outline:3px solid #1f6fd1;outline-offset:2px}
+#spots,#tools{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
+#msg{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);background:#fff;border-radius:10px;padding:14px 20px;font-size:16px;line-height:1.6;max-width:86vw;text-align:center;box-shadow:0 2px 14px rgba(0,0,0,.2)}
+</style>
+</head>
+<body>
+<div id="view" aria-label="360 度畫面，拖曳可以看四周"></div>
+<div id="fade"></div>
+<div id="marks"></div>
+<div id="top"><div><b id="title">360 導覽</b><span id="when"></span></div><div id="note">3D 示意圖</div></div>
+<div id="bar"><div id="spots"></div><div id="tools"><button id="tSize" aria-pressed="false">尺寸標示</button><button id="tGyro" aria-pressed="false" hidden>轉動手機看</button></div></div>
+<div id="msg" role="status">正在載入…</div>
+<script>
+const SB_URL = 'https://gixgflqwppxkycvjvmfb.supabase.co', SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdpeGdmbHF3cHB4a3ljdmp2bWZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5MzM1NDksImV4cCI6MjExMzUwOTU0OX0._YDlb2LcuVLACUrGf45c6ylVQ1_4vXfEGLjQ8FRQ59s';
+const q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const FLOOR = /^\w{1,10}$/.test(q.get('floor') || '') ? q.get('floor') : '2F', UNIT = /^\w{1,20}$/.test(q.get('unit') || '') ? q.get('unit') : 'A';
+const K = 0.01, EYE = 150;
+
+// ---------- 畫面 ----------
+const view = $('view'), renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(75, 1, 0.05, 10);
+// 六個方向各一張圖，圍成一個盒子（方向要和產生時一致）
+const FACES = [[0,0],[Math.PI/2,0],[Math.PI,0],[-Math.PI/2,0],[0,Math.PI/2],[0,-Math.PI/2]];
+const faces = FACES.map(([yw,pt]) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.002, 2.002), new THREE.MeshBasicMaterial({color:0xffffff}));
+  const e = new THREE.Euler(pt, yw, 0, 'YXZ');
+  m.position.set(0,0,-1).applyEuler(e); m.quaternion.setFromEuler(e); scene.add(m); return m;
+});
+let tour = null, cur = -1, yaw = 0, pitch = 0, sizes = false, busy = false;
+const texs = new Map();
+function loadSpot(i){   // 載入一個觀看點的六張圖，載過的會留著
+  if (!texs.has(i)) texs.set(i, Promise.all(tour.imgs.slice(i*6, i*6+6).map(src => new Promise((ok, no) => {
+    const im = new Image(); im.onload = () => { const t = new THREE.Texture(im); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; ok(t); };
+    im.onerror = () => no(new Error('圖片載入失敗')); im.src = src;
+  }))).catch(e => { texs.delete(i); throw e; }));
+  return texs.get(i);
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function go(i){
+  if (busy || i === cur) return; busy = true;
+  $('fade').classList.add('on');
+  try {
+    const [t] = await Promise.all([loadSpot(i), wait(cur < 0 ? 0 : 250)]);
+    faces.forEach((m, k) => { m.material.map = t[k]; m.material.needsUpdate = true; });
+    const s = tour.spots[i]; cur = i; setYaw(s.yaw); pitch = s.pitch || 0;
+    drawMarks(); $('msg').hidden = true;
+    [...$('spots').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+    s.links.forEach(l => loadSpot(l.to).catch(() => {}));   // 先載好旁邊的點
+  } catch(e){ $('msg').textContent = '畫面載入失敗，請檢查網路後再點一次。'; $('msg').hidden = false; }
+  $('fade').classList.remove('on'); busy = false;
+}
+// ---------- 圓點和尺寸標示 ----------
+let marks = [];
+const dirTo = (s, x, y, z) => new THREE.Vector3((x-s.x)*K, (z-EYE)*K, -(y-s.y)*K);
+function drawMarks(){
+  const box = $('marks'), s = tour.spots[cur]; box.textContent = ''; marks = [];
+  s.links.forEach(l => {
+    const b = document.createElement('button'), i = document.createElement('i'), t = document.createElement('span');
+    b.className = 'go'; t.textContent = tour.spots[l.to].n; b.append(i, t); b.onclick = () => go(l.to);
+    b.setAttribute('aria-label', '走到' + tour.spots[l.to].n); box.append(b); marks.push({el:b, p:dirTo(s, l.x, l.y, 0), ay:.28});
+  });
+  if (sizes) s.items.forEach(f => {
+    const d = document.createElement('div'); d.className = 'tag';
+    d.append(f.n, document.createElement('br'), `長${f.L}×深${f.W}×高${f.H} 公分`);
+    box.append(d); marks.push({el:d, p:dirTo(s, f.x, f.y, f.z), ay:.5});
+  });
+}
+const v = new THREE.Vector3();
+function placeMarks(){
+  const w = view.clientWidth, h = view.clientHeight, used = [];
+  marks.forEach(m => {
+    v.copy(m.p).applyMatrix4(camera.matrixWorldInverse);
+    if (v.z > -0.05){ m.el.style.visibility = 'hidden'; return; }
+    v.applyMatrix4(camera.projectionMatrix);
+    let x = (v.x+1)/2*w, y = (1-v.y)/2*h;
+    const show = x > -80 && x < w+80 && y > -60 && y < h+60; m.el.style.visibility = show ? 'visible' : 'hidden';
+    if (!show) return;
+    m.w = m.w || m.el.offsetWidth; m.h = m.h || m.el.offsetHeight;
+    if (x > 0 && x < w) x = Math.max(m.w/2+4, Math.min(w-m.w/2-4, x));
+    for (let k = 0; k < 8; k++){ const hit = used.find(r => Math.abs(r.x-x) < (r.w+m.w)/2+4 && Math.abs(r.y-y) < (r.h+m.h)/2+3); if (!hit) break; y = hit.y + (hit.h+m.h)/2+4; }
+    used.push({x, y, w:m.w, h:m.h});
+    m.el.style.transform = `translate(${Math.round(x-m.w/2)}px,${Math.round(y-m.h*m.ay)}px)`;
+  });
+}
+// ---------- 拖曳、縮放 ----------
+const pts = new Map(); let pinch = 0, vy = 0, vp = 0;
+const clampP = p => Math.max(-1.45, Math.min(1.45, p));
+const setFov = f => { camera.fov = Math.max(35, Math.min(95, f)); camera.updateProjectionMatrix(); };
+view.addEventListener('pointerdown', e => { view.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); vy = vp = 0; pinch = 0; });
+view.addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId); if (!p) return;
+  if (pts.size === 1){ const k = camera.fov*Math.PI/180/view.clientHeight; vy = (e.clientX-p[0])*k; vp = (e.clientY-p[1])*k; yaw += vy; if (!gyro) pitch = clampP(pitch+vp); }
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2){ const [a,b] = [...pts.values()], d = Math.hypot(a[0]-b[0], a[1]-b[1]); if (pinch) setFov(camera.fov*pinch/d); pinch = d; }
+});
+['pointerup','pointercancel'].forEach(t => view.addEventListener(t, e => { pts.delete(e.pointerId); pinch = 0; }));
+view.addEventListener('wheel', e => { e.preventDefault(); setFov(camera.fov + Math.sign(e.deltaY)*4); }, {passive:false});
+window.addEventListener('keydown', e => { const d = {ArrowLeft:[.12,0], ArrowRight:[-.12,0], ArrowUp:[0,.1], ArrowDown:[0,-.1]}[e.key]; if (d){ yaw += d[0]; pitch = clampP(pitch+d[1]); } });
+// ---------- 轉動手機 ----------
+let gyro = false, ori = null, seen = false;
+const qD = new THREE.Quaternion(), qFix = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), qS = new THREE.Quaternion(), qY = new THREE.Quaternion(), eD = new THREE.Euler(), Y = new THREE.Vector3(0,1,0), Z = new THREE.Vector3(0,0,1);
+function phoneQ(){
+  const r = Math.PI/180, sc = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0)*r;
+  eD.set(ori.beta*r, ori.alpha*r, -ori.gamma*r, 'YXZ');
+  return qD.setFromEuler(eD).multiply(qFix).multiply(qS.setFromAxisAngle(Z, -sc));
+}
+const headOf = Q => { const f = new THREE.Vector3(0,0,-1).applyQuaternion(Q); return Math.atan2(-f.x, -f.z); };
+// 開著「轉動手機看」時，yaw 是手機方向以外再加的角度
+function setYaw(a){ yaw = gyro && ori ? a - headOf(phoneQ()) : a; }
+function onOri(e){ if (e.alpha === null) return; const first = !ori; ori = {alpha:e.alpha, beta:e.beta, gamma:e.gamma}; seen = true; if (first && gyro) setYaw(yaw); }
+async function toggleGyro(){
+  if (gyro){ const Q = camera.quaternion.clone(), f = new THREE.Vector3(0,0,-1).applyQuaternion(Q); gyro = false; yaw = headOf(Q); pitch = clampP(Math.asin(Math.max(-1, Math.min(1, f.y)))); window.removeEventListener('deviceorientation', onOri); ori = null; }
+  else {
+    try {
+      const D = window.DeviceOrientationEvent;
+      if (D.requestPermission && await D.requestPermission() !== 'granted') return tell('沒有允許動作感應，所以不能轉動手機看。重新整理頁面後再按一次，並選「允許」。用手指拖曳還是可以看。');
+      seen = false; gyro = true; window.addEventListener('deviceorientation', onOri);
+      setTimeout(() => { if (gyro && !seen){ gyro = false; window.removeEventListener('deviceorientation', onOri); $('tGyro').setAttribute('aria-pressed', false); tell('這支裝置讀不到轉動方向，請用手指拖曳。'); } }, 1500);
+    } catch(e){ return tell('這支裝置不支援轉動手機看，請用手指拖曳。'); }
+  }
+  $('tGyro').setAttribute('aria-pressed', gyro);
+}
+let tellT = 0; function tell(t){ $('msg').textContent = t; $('msg').hidden = false; clearTimeout(tellT); tellT = setTimeout(() => $('msg').hidden = true, 5000); }
+$('tGyro').hidden = !(window.DeviceOrientationEvent && navigator.maxTouchPoints > 0);
+$('tGyro').onclick = toggleGyro;
+$('tSize').onclick = () => { sizes = !sizes; $('tSize').setAttribute('aria-pressed', sizes); if (cur >= 0) drawMarks(); };
+
+function fit(){ const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w/h; setFov(w < h ? 82 : 70); }
+window.addEventListener('resize', fit); fit();
+(function loop(){
+  requestAnimationFrame(loop);
+  if (!pts.size && !gyro && (Math.abs(vy) > 1e-4 || Math.abs(vp) > 1e-4)){ yaw += vy; pitch = clampP(pitch+vp); vy *= .92; vp *= .92; }
+  if (gyro && ori) camera.quaternion.copy(phoneQ()).premultiply(qY.setFromAxisAngle(Y, yaw));
+  else camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+  camera.updateMatrixWorld();
+  if (cur >= 0){ renderer.render(scene, camera); placeMarks(); }
+})();
+
+// ---------- 讀取資料：資料庫有新版就用新版，連不上就用網站上附的版本 ----------
+const okImg = s => typeof s === 'string' && (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s) || /^tour\/[\w.-]+\.jpg(\?\w+)?$/.test(s));
+const num = x => Number.isFinite(+x) ? +x : 0;
+function clean(t){
+  if (!t || !Array.isArray(t.spots) || !Array.isArray(t.imgs) || t.imgs.length !== t.spots.length*6 || !t.imgs.every(okImg)) return null;
+  const n = t.spots.length;
+  return {created_at:t.created_at, layout_at:t.layout_at, imgs:t.imgs, spots:t.spots.map(s => ({n:String(s.n).slice(0,12), x:num(s.x), y:num(s.y), yaw:num(s.yaw), pitch:num(s.pitch),
+    links:(s.links||[]).slice(0,12).map(l => ({to:num(l.to), x:num(l.x), y:num(l.y)})).filter(l => l.to >= 0 && l.to < n && l.to % 1 === 0),
+    items:(s.items||[]).slice(0,40).map(f => ({n:String(f.n).slice(0,30), L:num(f.L), W:num(f.W), H:num(f.H), x:num(f.x), y:num(f.y), z:num(f.z)}))}))};
+}
+const api = async p => { const c = new AbortController(), t = setTimeout(() => c.abort(), 30000); try { const r = await fetch(SB_URL + '/rest/v1/' + p, {signal:c.signal, headers:{apikey:SB_KEY, Authorization:'Bearer ' + SB_KEY}}); if (!r.ok) throw 0; return await r.json(); } finally { clearTimeout(t); } };
+(async () => {
+  let base = null;
+  try { const r = await fetch(`tour/${FLOOR}-${UNIT}.json`, {cache:'no-cache'}); if (r.ok) base = await r.json(); } catch(e){}
+  try {
+    const m = (await api(`tours?floor=eq.${FLOOR}&unit=eq.${UNIT}&select=id,created_at&order=id.desc&limit=1`))[0];
+    if (m && (!base || new Date(m.created_at) > new Date(base.created_at))){ const r = clean((await api(`tours?id=eq.${+m.id}&select=created_at,layout_at,spots,imgs`))[0]); if (r) base = r; }
+  } catch(e){}
+  tour = clean(base);
+  if (!tour){ $('msg').textContent = '這一戶還沒有 360 導覽，或目前連不上網路。'; return; }
+  const name = (UNIT.length === 1 ? '套房 ' : '') + UNIT; $('title').textContent = `${FLOOR === '2F' ? '2F～5F' : FLOOR} ${name}`; document.title = $('title').textContent + '｜360 導覽';
+  const d = new Date(tour.layout_at || tour.created_at); if (!isNaN(d)) $('when').textContent = `${d.getMonth()+1}/${d.getDate()} 的家具配置`;
+  tour.spots.forEach((s, i) => { const b = document.createElement('button'); b.textContent = s.n; b.onclick = () => go(i); $('spots').append(b); });
+  go(0);
+})();
+</script>
+</body>
+</html>
