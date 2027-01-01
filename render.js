@@ -285,8 +285,7 @@ const R = (() => {
       return k.g; }],
     [/淋浴/, (L,W,H) => { const k=maker(L,W);
       k.box(0,0,L,W,0,3.5,1.2,M.cer); k.rod([L*.5,W*.5,3.4],[L*.5,W*.5,3.8],5,5,M.steel);
-      const g=k.box(L-1.4,2,L-.6,W-2,4,H-2,0,M.glass); g.castShadow=false;
-      k.box(L-2.2,0,L,2.2,3.5,H,.3,M.black); k.box(L-2.2,W-2.2,L,W,3.5,H,.3,M.black); k.box(L-2.2,0,L,W,H-2,H,.3,M.black); k.box(L-2.2,0,L,W,3.4,5,.3,M.black);
+      // 玻璃和門在 placeItem 依實際位置另外畫
       k.tube([[4,W*.5,95],[4,W*.5,H-6],[9,W*.5,H+2],[22,W*.5,H+2],[26,W*.5,H-3]],.9,M.chrome); k.rod([26,W*.5,H-5],[26,W*.5,H-3],10,9,M.chrome);
       k.box(1,W*.5-13,5,W*.5+13,93,97,1.6,M.chrome);
       return k.g; }]
@@ -313,7 +312,12 @@ const R = (() => {
     const o=src.clone(), A=fp(f), r=normRot(f.rot), V=(a,b,c)=>new T.Vector3(a,b,c), up=V(0,1,0);
     const [bx,bz]={0:[V(1,0,0),V(0,0,1)],90:[V(0,0,-1),V(-1,0,0)],180:[V(-1,0,0),V(0,0,-1)],270:[V(0,0,1),V(1,0,0)]}[r];
     o.matrix.makeBasis(bx,up,bz).setPosition((A.x0+A.x1)/2*K,(isDeco(f)?baseZ(f)*K:0),-(A.y0+A.y1)/2*K); o.matrixAutoUpdate=false;
-    items.add(o); return true;
+    items.add(o);
+    if(/淋浴/.test(f.n)&&!isDeco(f)) showerParts(f).forEach(p=>{   // 淋浴區玻璃與門
+      const m=p.k==='g'?M.glass:p.k==='h'?M.chrome:M.black, r=p.k==='g'?0:.2;
+      const g=p.ax==='x'?pbox(p.at-p.t,p.a0,p.at+p.t,p.a1,p.z0,p.z1,m,r,p.k!=='g'):pbox(p.a0,p.at-p.t,p.a1,p.at+p.t,p.z0,p.z1,m,r,p.k!=='g');
+      shell.remove(g); items.add(g); });
+    return true;
   }
 
   // ---------- 房子 ----------
