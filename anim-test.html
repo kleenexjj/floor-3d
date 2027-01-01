@@ -1638,7 +1638,7 @@ const Anim = (() => {
   function unitPose(fb, az){
     const cx = (fb[0]+fb[2])/2*K, cz = -(fb[1]+fb[3])/2*K, span = Math.max(fb[2]-fb[0], fb[3]-fb[1])*K;
     const k = camera.aspect < 1 ? 1 + (1 - camera.aspect)*.55 : 1;   // 手機直拿畫面比較窄，鏡頭退遠一點
-    const d = (1.2 + span*.85)*k, h = (1.6 + span*.95)*k;
+    const d = (1.4 + span*.95)*k, h = (1.8 + span*1.05)*k;
     return {p: new THREE.Vector3(cx + Math.sin(az)*d, h, cz + Math.cos(az)*d), t: new THREE.Vector3(cx, .4, cz)};
   }
   function floorLabel(){ const f = FLOOR_ORDER.find(x => x[0] === floorKey); return f ? f[1] : floorKey; }
