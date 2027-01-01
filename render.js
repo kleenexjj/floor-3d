@@ -323,7 +323,7 @@ const R = (() => {
     while(shell.children.length){ const c=shell.children[0]; shell.remove(c); c.geometry.dispose(); }
     portals=[];
     const fb=bbox(focusRooms), WH=walk?WALL_FULL:(lowWall?WALL_LOW:WALL_FULL), near=(a,b)=>!fb||inBox(a,b,fb,15);
-    fbox=fb||[0,-155,575,1385];
+    fbox=fb||[Math.min(...walls.map(w=>w.x0)),Math.min(...walls.map(w=>w.y0)),Math.max(...walls.map(w=>w.x1)),Math.max(...walls.map(w=>w.y1))];
     rooms.forEach((r,ri)=>{ if(!inFocus(ri)) return;
       r.rs.forEach(q=>{ const o=pbox(q[0]-(indoor(r)?6:0),q[1]-(indoor(r)?6:0),q[2]+(indoor(r)?6:0),q[3]+(indoor(r)?6:0),-6-ri*.02,-ri*.02,!indoor(r)||garage(r)?M.out:wet(r)||/梯|昇降/.test(r.n)?M.tile:M.floor,0);
         o.castShadow=walk;
@@ -510,7 +510,7 @@ const R = (() => {
   // ---------- 對外 ----------
   function build(){   // 每次重畫平面模型後呼叫
     if(!RENDER) return;
-    const key=[floorKey,focusRooms,lowWall,show.open,walk,cfg.filter(c=>c.k==='notile').map(c=>c.n)].join('/');
+    const key=[floorKey,focusRooms,lowWall,show.open,walk,cfg.filter(c=>c.k==='notile'||c.k==='dim').map(c=>c.n+c.L)].join('/');
     if(key!==shellKey){ shellKey=key; buildShell(); }
     while(items.children.length) items.remove(items.children[0]);
     lamps=[]; furn.forEach(f=>{ const ri=roomOf(f); if(ri<0||!inFocus(ri)) return;
