@@ -537,6 +537,6 @@ const R = (() => {
       show2(rtA); return renderer.domElement.toDataURL('image/png');
     } finally { helpers.forEach(h=>h.visible=true); renderer.setPixelRatio(pr); renderer.setSize(view.clientWidth,view.clientHeight,false); W=0; busy=false; dirty=true; setHint(defaultHint()); }
   }
-  return {set,build,tick,setWalk,shot,look,move,hold:v=>keyMove=v,get walk(){return walk;},get busy(){return busy;},get n(){return n;},
+  return {_tx:{paint,fbm,noiseT},set,build,tick,setWalk,shot,look,move,hold:v=>keyMove=v,get walk(){return walk;},get busy(){return busy;},get n(){return n;},
           pose(x,y,yw,pt){ camera.position.set(x*K,1.5,-y*K); yaw=yw; pitch=pt; }, _L:L};
 })();
