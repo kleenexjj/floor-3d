@@ -819,6 +819,53 @@ function dashLine(p, q, col){
   });
 }
 
+// ===== 淋浴區玻璃（依平面圖：兩面玻璃，其中一面是往內開的玻璃門）=====
+// 找出淋浴區沒有靠牆的邊：原本那片玻璃的邊維持固定玻璃，另一邊做玻璃門＋一小片固定玻璃
+function showerParts(f){
+  const A = fp(f), r = normRot(f.rot), alongX = r % 180 === 0, flip = r >= 180, H = +f.H;
+  const sides = [['x',A.x0,-1],['x',A.x1,1],['y',A.y0,-1],['y',A.y1,1]];
+  const span = sd => sd[0] === 'x' ? [A.y0, A.y1] : [A.x0, A.x1];
+  const walled = sd => walls.some(w => {
+    if (w.h) return false;
+    const face = sd[0] === 'x' ? (sd[2] < 0 ? w.x1 : w.x0) : (sd[2] < 0 ? w.y1 : w.y0);
+    const [a,b] = span(sd), [c,d] = sd[0] === 'x' ? [w.y0, w.y1] : [w.x0, w.x1];
+    return Math.abs(face - sd[1]) <= 4 && Math.min(b,d) - Math.max(a,c) > 10;
+  });
+  // 門外 40 公分內被其他家具擋住多少（門要開在走得進去的那一邊）
+  const blocked = sd => { const [a,b] = span(sd), o = sd[2] > 0 ? [sd[1], sd[1]+40] : [sd[1]-40, sd[1]];
+    return furn.reduce((z,g) => { if (g === f || isDeco(g)) return z; const B = fp(g), [c,d] = sd[0] === 'x' ? [B.y0,B.y1] : [B.x0,B.x1], [e,h] = sd[0] === 'x' ? [B.x0,B.x1] : [B.y0,B.y1];
+      return Math.min(h,o[1]) - Math.max(e,o[0]) > 1 ? z + Math.max(0, Math.min(b,d) - Math.max(a,c)) : z; }, 0); };
+  const open = sides.filter(sd => !walled(sd));
+  let fixed = null, door = null;
+  if (open.length === 1) door = open[0];
+  else if (open.length > 1){
+    const two = open.filter(sd => sd[0] !== open[0][0]).length ? [open[0], open.find(sd => sd[0] !== open[0][0])] : open.slice(0,2);
+    door = blocked(two[0]) <= blocked(two[1]) ? two[0] : two[1]; fixed = two[0] === door ? two[1] : two[0];
+  }
+  const out = [], z0 = 3.5;
+  const at = sd => sd[1] - sd[2]*2;
+  const put = (sd, a0, a1, zA, zB, t, k) => out.push({ax:sd[0], at:at(sd), a0, a1, z0:zA, z1:zB, t, k});
+  if (fixed){
+    const [a0,a1] = span(fixed);
+    put(fixed, a0+1, a1-1, z0+1, H-2, .5, 'g');
+    put(fixed, a0, a1, H-2, H, 1.1, 'f'); put(fixed, a0, a1, z0, z0+1.5, 1.1, 'f');
+    put(fixed, a0, a0+2, z0, H, 1.1, 'f'); put(fixed, a1-2, a1, z0, H, 1.1, 'f');
+  }
+  if (door){
+    const [a0,a1] = span(door), len = a1 - a0, piece = Math.min(22, len*.28);
+    // 小片固定玻璃放在兩面玻璃相接的角落，門靠牆那一端
+    const nearA0 = fixed ? fixed[0] !== door[0] && Math.abs(fixed[1] - a0) < Math.abs(fixed[1] - a1) : true;
+    const [p0,p1] = nearA0 ? [a0, a0+piece] : [a1-piece, a1], [d0,d1] = nearA0 ? [a0+piece+.6, a1-1] : [a0+1, a1-piece-.6];
+    put(door, p0+1, p1-1, z0+1, H-2, .5, 'g'); put(door, d0+1, d1-1, z0+4, H-4, .5, 'g');
+    put(door, a0, a1, H-2, H, 1.1, 'f'); put(door, p0, p1, z0, z0+1.5, 1.1, 'f');
+    put(door, a0, a0+2, z0, H, 1.1, 'f'); put(door, a1-2, a1, z0, H, 1.1, 'f');
+    const mid = nearA0 ? p1 : p0; put(door, mid-1, mid+1, z0, H-2, 1.1, 'f');
+    put(door, d0, d1, H-4.5, H-3, .8, 'f'); put(door, d0, d1, z0+3, z0+4.5, .8, 'f');
+    const hx = nearA0 ? d0+5 : d1-5; put(door, hx-.8, hx+.8, 90, 120, 3.2, 'h');   // 把手（門片兩面都有）
+  }
+  return out;
+}
+
 // ===== 家具細部模型（外框仍以寬、深、高為準）=====
 const GLASS = 0x9fc6dd;
 function furnModel(f, A){
@@ -933,8 +980,11 @@ function furnModel(f, A){
     add(P(0.48,0.84,0.52,0.92,H,H+18,0xbfc5ca));
   } else if (/淋浴/.test(n)){
     add(P(0,0,1,1,0,3,0xc9d2d6));
-    add(P(0.97,0,1,1,3,H,GLASS,0.35));
     add(P(0.45,0.45,0.55,0.55,3,3.5,0x9aa3ab));
+    showerParts(f).forEach(p => {
+      const c = p.k === 'g' ? GLASS : p.k === 'h' ? 0xcfd4d8 : 0x2b2d30, op = p.k === 'g' ? 0.35 : undefined;
+      add(p.ax === 'x' ? box(p.at-p.t, p.a0, p.at+p.t, p.a1, p.z1-p.z0, c, p.z0, op) : box(p.a0, p.at-p.t, p.a1, p.at+p.t, p.z1-p.z0, c, p.z0, op));
+    });
   } else {
     add(box(A.x0,A.y0,A.x1,A.y1,H,0xcfc6b8,0));
   }
@@ -1229,8 +1279,7 @@ const R = (() => {
       return k.g; }],
     [/淋浴/, (L,W,H) => { const k=maker(L,W);
       k.box(0,0,L,W,0,3.5,1.2,M.cer); k.rod([L*.5,W*.5,3.4],[L*.5,W*.5,3.8],5,5,M.steel);
-      const g=k.box(L-1.4,2,L-.6,W-2,4,H-2,0,M.glass); g.castShadow=false;
-      k.box(L-2.2,0,L,2.2,3.5,H,.3,M.black); k.box(L-2.2,W-2.2,L,W,3.5,H,.3,M.black); k.box(L-2.2,0,L,W,H-2,H,.3,M.black); k.box(L-2.2,0,L,W,3.4,5,.3,M.black);
+      // 玻璃和門在 placeItem 依實際位置另外畫
       k.tube([[4,W*.5,95],[4,W*.5,H-6],[9,W*.5,H+2],[22,W*.5,H+2],[26,W*.5,H-3]],.9,M.chrome); k.rod([26,W*.5,H-5],[26,W*.5,H-3],10,9,M.chrome);
       k.box(1,W*.5-13,5,W*.5+13,93,97,1.6,M.chrome);
       return k.g; }]
@@ -1257,7 +1306,12 @@ const R = (() => {
     const o=src.clone(), A=fp(f), r=normRot(f.rot), V=(a,b,c)=>new T.Vector3(a,b,c), up=V(0,1,0);
     const [bx,bz]={0:[V(1,0,0),V(0,0,1)],90:[V(0,0,-1),V(-1,0,0)],180:[V(-1,0,0),V(0,0,-1)],270:[V(0,0,1),V(1,0,0)]}[r];
     o.matrix.makeBasis(bx,up,bz).setPosition((A.x0+A.x1)/2*K,(isDeco(f)?baseZ(f)*K:0),-(A.y0+A.y1)/2*K); o.matrixAutoUpdate=false;
-    items.add(o); return true;
+    items.add(o);
+    if(/淋浴/.test(f.n)&&!isDeco(f)) showerParts(f).forEach(p=>{   // 淋浴區玻璃與門
+      const m=p.k==='g'?M.glass:p.k==='h'?M.chrome:M.black, r=p.k==='g'?0:.2;
+      const g=p.ax==='x'?pbox(p.at-p.t,p.a0,p.at+p.t,p.a1,p.z0,p.z1,m,r,p.k!=='g'):pbox(p.a0,p.at-p.t,p.a1,p.at+p.t,p.z0,p.z1,m,r,p.k!=='g');
+      shell.remove(g); items.add(g); });
+    return true;
   }
 
   // ---------- 房子 ----------
