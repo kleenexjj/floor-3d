@@ -831,11 +831,17 @@ function showerParts(f){
     const [a,b] = span(sd), [c,d] = sd[0] === 'x' ? [w.y0, w.y1] : [w.x0, w.x1];
     return Math.abs(face - sd[1]) <= 4 && Math.min(b,d) - Math.max(a,c) > 10;
   });
+  // 門外 40 公分內被其他家具擋住多少（門要開在走得進去的那一邊）
+  const blocked = sd => { const [a,b] = span(sd), o = sd[2] > 0 ? [sd[1], sd[1]+40] : [sd[1]-40, sd[1]];
+    return furn.reduce((z,g) => { if (g === f || isDeco(g)) return z; const B = fp(g), [c,d] = sd[0] === 'x' ? [B.y0,B.y1] : [B.x0,B.x1], [e,h] = sd[0] === 'x' ? [B.x0,B.x1] : [B.y0,B.y1];
+      return Math.min(h,o[1]) - Math.max(e,o[0]) > 1 ? z + Math.max(0, Math.min(b,d) - Math.max(a,c)) : z; }, 0); };
   const open = sides.filter(sd => !walled(sd));
-  const uL = alongX ? sides[flip ? 0 : 1] : sides[flip ? 2 : 3];   // 原本那片玻璃的邊
   let fixed = null, door = null;
   if (open.length === 1) door = open[0];
-  else if (open.length > 1){ fixed = open.includes(uL) ? uL : open[0]; door = open.find(sd => sd !== fixed && sd[0] !== fixed[0]) || open.find(sd => sd !== fixed); }
+  else if (open.length > 1){
+    const two = open.filter(sd => sd[0] !== open[0][0]).length ? [open[0], open.find(sd => sd[0] !== open[0][0])] : open.slice(0,2);
+    door = blocked(two[0]) <= blocked(two[1]) ? two[0] : two[1]; fixed = two[0] === door ? two[1] : two[0];
+  }
   const out = [], z0 = 3.5;
   const at = sd => sd[1] - sd[2]*2;
   const put = (sd, a0, a1, zA, zB, t, k) => out.push({ax:sd[0], at:at(sd), a0, a1, z0:zA, z1:zB, t, k});
