@@ -273,7 +273,7 @@ function corePart(B, yLow){
 function partC(P, B){
   const xl = 268-P.cbed, xr = 280+P.cliv, T = B+425, tx = xr-150, sh = P.shower > 0;
   const walls = [
-    wall("外牆",xl-15,B-15,xl,T+108), wall("外牆",xr,B-15,xr+15,T+108), wall("外牆",xl,T,xr,T+15), wall("隔間",xl,B-15,xr,B),
+    wall("外牆",xl-15,B-15,xl,T+108), wall("外牆",xr,B-15,xr+15,T+108), ...(sh ? [wall("外牆",xl,T,tx+12,T+15), wall("外牆",555,T,xr,T+15)] : [wall("外牆",xl,T,xr,T+15)]), wall("隔間",xl,B-15,xr,B),
     wall("隔間",268,B,280,T), wall("隔間",xl,B+205,268,B+217),
     wall("隔間",tx,B+278,tx+12,T), wall("隔間",tx,B+278,xr,B+290),
     wall("柱",xl,B,Math.max(40,xl+5),B+25), wall("柱",Math.min(535,xr-5),B,xr,B+25), wall("管道柱",555,T+15,xr,T+108),
@@ -285,7 +285,7 @@ function partC(P, B){
     op("廁所門","door",tx,B+294,tx+12,B+364,210), op("陽台落地門","window",286,T,Math.min(406,tx-4),T+15,240),
     op("窗","win",101,T,239,T+15,150,90), op("窗","win",xl-15,B+62,xl,B+200,150,90)
   ];
-  if (sh) openings.push(op("淋浴門","door",tx+15,T,tx+79,T+15,210));
+  if (sh) openings.push(op("窗","win",tx+68,T+93,tx+120,T+108,80,130));   // 位置、寬度照圖，高度是假設
   const rooms = {
     "居室 1":{rs:[[xl,B+217,268,T]], c:WOOD}, "居室 2":{rs:[[xl,B,268,B+205]], c:WOOD},
     "客廳":{rs:[[280,B,xr,B+278],[280,B+278,tx,T]], c:WOOD}, "廁所":{rs:[[tx+12,B+290,xr,T]], c:TILE},
@@ -296,9 +296,9 @@ function partC(P, B){
     F("c1","雙人沙發",170,85,80,xr-85,B+104,90), F("c2","茶几",90,45,40,xr-175,B+144,90), F("c3","流理台（下嵌冰箱）",120,60,85,Math.min(535,xr-5)-120,B,180),
     F("c5","雙人床",180,150,50,xl,B+217,90), F("c6","衣櫃",85,50,200,218,B+217,90),
     F("c7","雙人床",180,150,50,xl,B+25,270), F("c8","衣櫃",85,50,200,218,B+120,90),
-    F("c9","馬桶",65,53,80,xr-65,T-65,180), F("c10","洗手台",60,45,85,tx+15,T-45,0)
+    F("c9","馬桶",65,53,80,xr-65,T-58,180), F("c10","洗手台",60,45,85,xr-45,T-120,90)
   ];
-  if (sh) defaults.push(F("c11","淋浴區",80,60,200,470,T+16,180));
+  if (sh) defaults.push(F("c11","淋浴區",555-tx-12,78,200,tx+12,T+15,180));
   return {walls, openings, rooms, defaults, names:["居室 1","居室 2","客廳","廁所","陽台（C）",...(sh ? ["淋浴間（C）"] : [])]};
 }
 const merge = (parts, units, info) => {
@@ -386,7 +386,7 @@ const dimCfg = k => cfg.find(c => c.k === 'dim' && c.n === k);
 function dimsNow(list){
   const P = {};
   DIMSETS[floorKey].forEach(([k,,d,lo,hi]) => { const c = (list || cfg).find(c => c.k === 'dim' && c.n === k);
-    P[k] = d === 0 ? (c && c.L >= 6 ? 1 : 0) : c ? Math.min(hi, Math.max(lo, c.L*10))/10 : d/10; });
+    P[k] = d === 0 ? (c && c.L < 6 ? 0 : 1) : c ? Math.min(hi, Math.max(lo, c.L*10))/10 : d/10; });
   return P;
 }
 function applyGeo(){
@@ -460,6 +460,12 @@ function unpack(a){
   if (!isNew) refit(list, OLDROOMS[floorKey], roomList());   // 舊格局存的配置
   if (!cfg.some(c => c.k === 'v3')) cfg.push(mark('v3'));
   if (!cfg.some(c => c.k === 'v2')){ cfg.push(mark('v2')); list.push(...defaultDeco(list)); }
+  // 以前沒有畫淋浴間的配置：補上淋浴區，馬桶、洗手台移到平面圖的位置
+  if (DIMSETS[floorKey].some(d => d[0] === 'shower') && !dimCfg('shower')){
+    if (!list.some(f => f.id === 'c11')) DEFAULT.filter(f => ['c9','c10','c11'].includes(f.id)).forEach(d => { const o = list.find(f => f.id === d.id);
+      if (o) Object.assign(o, {x:d.x, y:d.y, rot:d.rot}); else if (d.id === 'c11') list.push({...d}); });
+    cfg.push({id:null, n:'shower', L:6, W:5, H:2, x:0, y:0, rot:0, k:'dim'});
+  }
   return list;
 }
 // 用預設擺法（保留改過的格局尺寸和壁磚設定）
@@ -852,9 +858,9 @@ function showerParts(f){
     put(fixed, a0, a0+2, z0, H, 1.1, 'f'); put(fixed, a1-2, a1, z0, H, 1.1, 'f');
   }
   if (door){
-    const [a0,a1] = span(door), len = a1 - a0, piece = Math.min(22, len*.28);
+    const [a0,a1] = span(door), len = a1 - a0, piece = fixed ? Math.min(22, len*.28) : Math.max(12, len-68);
     // 小片固定玻璃放在兩面玻璃相接的角落，門靠牆那一端
-    const nearA0 = fixed ? fixed[0] !== door[0] && Math.abs(fixed[1] - a0) < Math.abs(fixed[1] - a1) : true;
+    const nearA0 = fixed ? fixed[0] !== door[0] && Math.abs(fixed[1] - a0) < Math.abs(fixed[1] - a1) : r === 0 || r === 270;   // 只有一面時，固定玻璃放蓮蓬頭那側
     const [p0,p1] = nearA0 ? [a0, a0+piece] : [a1-piece, a1], [d0,d1] = nearA0 ? [a0+piece+.6, a1-1] : [a0+1, a1-piece-.6];
     put(door, p0+1, p1-1, z0+1, H-2, .5, 'g'); put(door, d0+1, d1-1, z0+4, H-4, .5, 'g');
     put(door, a0, a1, H-2, H, 1.1, 'f'); put(door, p0, p1, z0, z0+1.5, 1.1, 'f');
