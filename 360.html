@@ -187,7 +187,7 @@ const api = async p => { const c = new AbortController(), t = setTimeout(() => c
   } catch(e){}
   tour = clean(base);
   if (!tour){ $('msg').textContent = '這一戶還沒有 360 導覽，或目前連不上網路。'; return; }
-  const name = (UNIT.length === 1 ? '套房 ' : '') + UNIT; $('title').textContent = `${FLOOR === '2F' ? '2F～5F' : FLOOR} ${name}`; document.title = $('title').textContent + '｜360 導覽';
+  const name = {'2F-C':'C 房','1F-L':'左套房','1F-R':'右套房','R1F-S':'套房','R1F-D':'雙人套房'}[FLOOR+'-'+UNIT] || (UNIT.length === 1 ? '套房 ' : '') + UNIT; $('title').textContent = `${FLOOR === '2F' ? '2F～5F' : FLOOR} ${name}`; document.title = $('title').textContent + '｜360 導覽';
   const d = new Date(tour.layout_at || tour.created_at); if (!isNaN(d)) $('when').textContent = `${d.getMonth()+1}/${d.getDate()} 的家具配置`;
   tour.spots.forEach((s, i) => { const b = document.createElement('button'); b.textContent = s.n; b.onclick = () => go(i); $('spots').append(b); });
   go(0);

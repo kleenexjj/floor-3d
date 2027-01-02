@@ -274,7 +274,7 @@ function corePart(B, yLow){
 function partC(P, B){
   const xl = 268-P.cbed, xr = 280+P.cliv, T = B+425, tx = xr-150, sh = P.shower > 0;
   const walls = [
-    wall("外牆",xl-15,B-15,xl,T+108), wall("外牆",xr,B-15,xr+15,T+108), wall("外牆",xl,T,xr,T+15), wall("隔間",xl,B-15,xr,B),
+    wall("外牆",xl-15,B-15,xl,T+108), wall("外牆",xr,B-15,xr+15,T+108), ...(sh ? [wall("外牆",xl,T,tx+12,T+15), wall("外牆",555,T,xr,T+15)] : [wall("外牆",xl,T,xr,T+15)]), wall("隔間",xl,B-15,xr,B),
     wall("隔間",268,B,280,T), wall("隔間",xl,B+205,268,B+217),
     wall("隔間",tx,B+278,tx+12,T), wall("隔間",tx,B+278,xr,B+290),
     wall("柱",xl,B,Math.max(40,xl+5),B+25), wall("柱",Math.min(535,xr-5),B,xr,B+25), wall("管道柱",555,T+15,xr,T+108),
@@ -286,7 +286,7 @@ function partC(P, B){
     op("廁所門","door",tx,B+294,tx+12,B+364,210), op("陽台落地門","window",286,T,Math.min(406,tx-4),T+15,240),
     op("窗","win",101,T,239,T+15,150,90), op("窗","win",xl-15,B+62,xl,B+200,150,90)
   ];
-  if (sh) openings.push(op("淋浴門","door",tx+15,T,tx+79,T+15,210));
+  if (sh) openings.push(op("窗","win",tx+68,T+93,tx+120,T+108,80,130));   // 位置、寬度照圖，高度是假設
   const rooms = {
     "居室 1":{rs:[[xl,B+217,268,T]], c:WOOD}, "居室 2":{rs:[[xl,B,268,B+205]], c:WOOD},
     "客廳":{rs:[[280,B,xr,B+278],[280,B+278,tx,T]], c:WOOD}, "廁所":{rs:[[tx+12,B+290,xr,T]], c:TILE},
@@ -297,9 +297,9 @@ function partC(P, B){
     F("c1","雙人沙發",170,85,80,xr-85,B+104,90), F("c2","茶几",90,45,40,xr-175,B+144,90), F("c3","流理台（下嵌冰箱）",120,60,85,Math.min(535,xr-5)-120,B,180),
     F("c5","雙人床",180,150,50,xl,B+217,90), F("c6","衣櫃",85,50,200,218,B+217,90),
     F("c7","雙人床",180,150,50,xl,B+25,270), F("c8","衣櫃",85,50,200,218,B+120,90),
-    F("c9","馬桶",65,53,80,xr-65,T-65,180), F("c10","洗手台",60,45,85,tx+15,T-45,0)
+    F("c9","馬桶",65,53,80,xr-65,T-58,180), F("c10","洗手台",60,45,85,xr-45,T-120,90)
   ];
-  if (sh) defaults.push(F("c11","淋浴區",80,60,200,470,T+16,180));
+  if (sh) defaults.push(F("c11","淋浴區",555-tx-12,78,200,tx+12,T+15,180));
   return {walls, openings, rooms, defaults, names:["居室 1","居室 2","客廳","廁所","陽台（C）",...(sh ? ["淋浴間（C）"] : [])]};
 }
 const merge = (parts, units, info) => {
@@ -387,7 +387,7 @@ const dimCfg = k => cfg.find(c => c.k === 'dim' && c.n === k);
 function dimsNow(list){
   const P = {};
   DIMSETS[floorKey].forEach(([k,,d,lo,hi]) => { const c = (list || cfg).find(c => c.k === 'dim' && c.n === k);
-    P[k] = d === 0 ? (c && c.L >= 6 ? 1 : 0) : c ? Math.min(hi, Math.max(lo, c.L*10))/10 : d/10; });
+    P[k] = d === 0 ? (c && c.L < 6 ? 0 : 1) : c ? Math.min(hi, Math.max(lo, c.L*10))/10 : d/10; });
   return P;
 }
 function applyGeo(){
@@ -461,6 +461,12 @@ function unpack(a){
   if (!isNew) refit(list, OLDROOMS[floorKey], roomList());   // 舊格局存的配置
   if (!cfg.some(c => c.k === 'v3')) cfg.push(mark('v3'));
   if (!cfg.some(c => c.k === 'v2')){ cfg.push(mark('v2')); list.push(...defaultDeco(list)); }
+  // 以前沒有畫淋浴間的配置：補上淋浴區，馬桶、洗手台移到平面圖的位置
+  if (DIMSETS[floorKey].some(d => d[0] === 'shower') && !dimCfg('shower')){
+    if (!list.some(f => f.id === 'c11')) DEFAULT.filter(f => ['c9','c10','c11'].includes(f.id)).forEach(d => { const o = list.find(f => f.id === d.id);
+      if (o) Object.assign(o, {x:d.x, y:d.y, rot:d.rot}); else if (d.id === 'c11') list.push({...d}); });
+    cfg.push({id:null, n:'shower', L:6, W:5, H:2, x:0, y:0, rot:0, k:'dim'});
+  }
   return list;
 }
 // 用預設擺法（保留改過的格局尺寸和壁磚設定）
@@ -853,9 +859,9 @@ function showerParts(f){
     put(fixed, a0, a0+2, z0, H, 1.1, 'f'); put(fixed, a1-2, a1, z0, H, 1.1, 'f');
   }
   if (door){
-    const [a0,a1] = span(door), len = a1 - a0, piece = Math.min(22, len*.28);
+    const [a0,a1] = span(door), len = a1 - a0, piece = fixed ? Math.min(22, len*.28) : Math.max(12, len-68);
     // 小片固定玻璃放在兩面玻璃相接的角落，門靠牆那一端
-    const nearA0 = fixed ? fixed[0] !== door[0] && Math.abs(fixed[1] - a0) < Math.abs(fixed[1] - a1) : true;
+    const nearA0 = fixed ? fixed[0] !== door[0] && Math.abs(fixed[1] - a0) < Math.abs(fixed[1] - a1) : r === 0 || r === 270;   // 只有一面時，固定玻璃放蓮蓬頭那側
     const [p0,p1] = nearA0 ? [a0, a0+piece] : [a1-piece, a1], [d0,d1] = nearA0 ? [a0+piece+.6, a1-1] : [a0+1, a1-piece-.6];
     put(door, p0+1, p1-1, z0+1, H-2, .5, 'g'); put(door, d0+1, d1-1, z0+4, H-4, .5, 'g');
     put(door, a0, a1, H-2, H, 1.1, 'f'); put(door, p0, p1, z0, z0+1.5, 1.1, 'f');
@@ -2708,13 +2714,35 @@ else {
 }
 
 // ===== 產生 360 導覽 =====
-const TOURS = {'2F-A':{floor:'2F', unit:'A', name:'2F 套房 A', main:2,
-  // at：希望站的位置（被家具擋住會自動找旁邊的空位）；look：一開始看的方向
-  spots:[
-    {n:'入口', at:[215,580], look:[130,330], links:[['床邊'],['浴室',178,215],['陽台',253,40]]},
-    {n:'床邊', at:[190,470], look:[95,300], links:[['入口'],['浴室',178,215],['陽台',253,40]]},
-    {n:'浴室', at:[112,205], look:[42,120], pitch:-.34, links:[['床邊',150,215]]},
-    {n:'陽台', at:[252,-58], look:[60,-34], pitch:-.12, links:[['床邊',223,-14]]}]}};
+// at：希望站的位置（被家具擋住會自動找旁邊的空位）；look：一開始看的方向；links：可以走到哪裡、圓點放哪
+const mirSpots = a => a.map(s => ({...s, at:[575-s.at[0],s.at[1]], look:[575-s.look[0],s.look[1]], links:s.links.map(([n,x,y]) => x == null ? [n] : [n,575-x,y])}));
+const SA = [
+  {n:'入口', at:[215,580], look:[130,330], links:[['床邊'],['浴室',178,215],['陽台',253,40]]},
+  {n:'床邊', at:[190,470], look:[95,300], links:[['入口'],['浴室',178,215],['陽台',253,40]]},
+  {n:'浴室', at:[112,205], look:[42,120], pitch:-.34, links:[['床邊',150,215]]},
+  {n:'陽台', at:[252,-58], look:[60,-34], pitch:-.12, links:[['床邊',223,-14]]}];
+const SC = [
+  {n:'入口', at:[340,880], look:[410,1200], links:[['客廳中間'],['居室 2',262,873]]},
+  {n:'客廳中間', at:[345,1050], look:[520,950], links:[['入口'],['居室 1',262,1212],['居室 2',262,873],['廁所',450,1160],['陽台',346,1285]]},
+  {n:'居室 1', at:[190,1180], look:[60,1110], links:[['客廳中間',300,1212]]},
+  {n:'居室 2', at:[195,940], look:[40,960], links:[['入口',300,873]]},
+  {n:'廁所', at:[475,1150], look:[512,1300], pitch:-.2, links:[['客廳中間',415,1160]]},
+  {n:'陽台', at:[345,1310], look:[60,1325], pitch:-.12, links:[['客廳中間',346,1235]]}];
+const SL = [
+  {n:'入口', at:[215,880], look:[140,1120], links:[['床邊'],['廁所',155,1157]]},
+  {n:'床邊', at:[235,1030], look:[90,985], links:[['入口'],['廁所',155,1157]]},
+  {n:'廁所', at:[90,1200], look:[55,1320], pitch:-.2, links:[['床邊',160,1157]]}];
+const SR = [
+  {n:'入口', at:[225,560], look:[430,430], links:[['床邊'],['衛浴',150,583],['陽台',330,350]]},
+  {n:'床邊', at:[320,470], look:[470,455], links:[['入口'],['衛浴',185,583],['陽台',330,350]]},
+  {n:'衛浴', at:[125,520], look:[70,400], pitch:-.25, links:[['入口',190,583]]},
+  {n:'陽台', at:[290,330], look:[500,300], pitch:-.12, links:[['床邊',330,395],['露臺']]},
+  {n:'露臺', at:[290,262], look:[490,345], pitch:-.1, links:[['陽台'],['床邊',330,395]]}];
+const TOURS = {
+  '2F-A':{floor:'2F', unit:'A', k:'A', name:'2F～5F 套房 A', spots:SA}, '2F-B':{floor:'2F', unit:'B', k:'B', name:'2F～5F 套房 B', spots:mirSpots(SA)},
+  '2F-C':{floor:'2F', unit:'C', k:'C', name:'2F～5F C 房', spots:SC},
+  '1F-L':{floor:'1F', unit:'L', k:'左套房', name:'1F 左套房', spots:SL}, '1F-R':{floor:'1F', unit:'R', k:'右套房', name:'1F 右套房', spots:mirSpots(SL)},
+  'R1F-S':{floor:'R1F', unit:'S', k:'套房', name:'R1F 套房', spots:SR}, 'R1F-D':{floor:'R1F', unit:'D', k:'雙人套房', name:'R1F 雙人套房', spots:SC}};
 function freeSpot(at){
   const ok = (x,y) => { const i = rooms.findIndex((r,k) => inFocus(k) && inRoom([x,y],r)); if (i < 0) return false;
     if (![[16,0],[-16,0],[0,16],[0,-16]].every(d => inRoom([x+d[0],y+d[1]], rooms[i]))) return false;
@@ -2725,7 +2753,7 @@ function freeSpot(at){
 }
 const clearView = (a, b) => { for (let t = .05; t < .95; t += .02){ const x = a[0]+(b[0]-a[0])*t, y = a[1]+(b[1]-a[1])*t; if (walls.some(w => !w.h && x > w.x0 && x < w.x1 && y > w.y0 && y < w.y1)) return false; } return true; };
 async function makeTour(key, px, N, prog){
-  const T = TOURS[key]; R.set(true); setFocus(units.find(u => u.k === T.unit).rs); R.setWalk(true);
+  const T = TOURS[key]; R.set(true); setFocus(units.find(u => u.k === T.k).rs); R.setWalk(true);
   const pos = T.spots.map(s => freeSpot(s.at)), id = n => T.spots.findIndex(s => s.n === n);
   const spots = T.spots.map((s,i) => { const p = pos[i], dx = s.look[0]-p[0], dy = s.look[1]-p[1], home = rooms.findIndex((r,k) => inFocus(k) && inRoom(p,r));
     return {n:s.n, x:p[0], y:p[1], yaw:+Math.atan2(-dx,dy).toFixed(3), pitch:s.pitch || -.16,
@@ -2739,31 +2767,37 @@ async function makeTour(key, px, N, prog){
   const css = document.createElement('style'); css.textContent = `#mk{position:fixed;inset:0;z-index:50;background:#f3efe8;color:#2b2926;display:flex;align-items:center;justify-content:center;padding:16px;font-size:16px;line-height:1.7}
     #mk .p{background:#fff;border-radius:10px;padding:24px;max-width:460px;width:100%}#mk h1{font-size:21px;margin:0 0 8px;line-height:1.4}#mk p{margin:0 0 14px}
     #mk button,#mk a{display:block;width:100%;text-align:center;font:inherit;padding:12px;border-radius:8px;border:0;background:#1f6fd1;color:#fff;margin-top:10px;text-decoration:none;cursor:pointer;box-sizing:border-box}
-    #mk button:disabled{background:#8f8a82;cursor:default}#mk .s{background:#ebe6dd;color:#2b2926}#mk .b{height:10px;border-radius:5px;background:#ebe6dd;overflow:hidden}#mk .b i{display:block;height:100%;width:0;background:#1f6fd1}#mk [hidden]{display:none}`;
+    #mk button:disabled{background:#8f8a82;cursor:default}#mk .l{display:block}#mk select{display:block;width:100%;font:inherit;padding:10px;margin-top:4px;border-radius:8px;border:1px solid #8f8a82;background:#fff;color:#2b2926}#mk .s{background:#ebe6dd;color:#2b2926}#mk .b{height:10px;border-radius:5px;background:#ebe6dd;overflow:hidden}#mk .b i{display:block;height:100%;width:0;background:#1f6fd1}#mk [hidden]{display:none}`;
   document.head.append(css);
   const o = document.createElement('div'); o.id = 'mk';
   o.innerHTML = `<div class="p"><h1>重新產生 360 導覽</h1><p id="mkInfo">正在讀取共享配置…</p><div class="b" id="mkBar" hidden><i></i></div>
-    <button id="mkGo" disabled>產生 2F 套房 A</button><a class="s" id="mkOpen" href="360.html?floor=2F&unit=A" target="_blank">打開目前的 360 導覽</a><button class="s" id="mkCopy">複製給業主的網址</button></div>`;
+    <label class="l">要產生哪一間<select id="mkSel">${Object.entries(TOURS).map(([k,t]) => `<option value="${k}">${t.name}</option>`).join("")}</select></label><button id="mkGo" disabled>開始產生</button><a class="s" id="mkOpen" href="360.html?floor=2F&unit=A" target="_blank">打開目前的 360 導覽</a><button class="s" id="mkCopy">複製給業主的網址</button></div>`;
   document.body.append(o);
   const E = id => document.getElementById(id), info = t => { E('mkInfo').textContent = t; };
   E('mkCopy').onclick = async () => { const u = E('mkOpen').href; try { await navigator.clipboard.writeText(u); E('mkCopy').textContent = '已複製'; setTimeout(() => E('mkCopy').textContent = '複製給業主的網址', 2000); } catch(e){ info('請自己複製這個網址：' + u); } };
-  const init = async () => {
-    if (floorKey !== '2F') switchFloor('2F');
-    meta = {base:0, dirty:false}; await loadShared();
-    if (!latest){ info('讀不到共享配置，請檢查網路後重新整理頁面。'); return; }
-    info(`會用 ${fmtTime(latest.created_at)}「${latest.saved_by}」儲存的配置來產生。過程中請不要關掉或切換這個頁面。`); E('mkGo').disabled = false;
+  const pick = async key => {
+    const T = TOURS[key]; E('mkGo').disabled = true; info('正在讀取共享配置…'); E('mkOpen').href = `360.html?floor=${T.floor}&unit=${T.unit}`;
+    if (floorKey !== T.floor) switchFloor(T.floor);
+    meta = {base:0, dirty:false}; let row;
+    try { row = (await sb(`layouts?floor=eq.${T.floor}&select=id,created_at,saved_by,furniture&order=id.desc&limit=1`))[0]; } catch(e){ info('讀不到共享配置，請檢查網路後重新整理頁面。'); return; }
+    if (E('mkSel').value !== key) return;
+    if (row){ applyLayout(row.furniture); latest = {id:row.id, created_at:row.created_at, saved_by:row.saved_by}; }
+    else { latest = null; cfg = []; furn = freshLayout(); rebuild(); }
+    info((row ? `會用 ${fmtTime(row.created_at)}「${row.saved_by}」儲存的配置來產生。` : '這層樓還沒有人儲存過配置，會用原本的擺法來產生。') + '過程中請不要關掉或切換這個頁面。'); E('mkGo').disabled = false;
   };
+  window.mkPick = async key => { E('mkSel').value = key; await pick(key); };
+  E('mkSel').onchange = () => pick(E('mkSel').value);
   E('mkGo').onclick = async () => {
-    E('mkGo').disabled = true; E('mkBar').hidden = false; const t0 = Date.now(), away = e => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', away);
+    E('mkGo').disabled = E('mkSel').disabled = true; E('mkBar').hidden = false; const t0 = Date.now(), away = e => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', away);
     try {
       const px = Math.min(1280, renderer.capabilities.maxTextureSize);
-      const d = await makeTour('2F-A', px, 96, (q, n) => { E('mkBar').firstElementChild.style.width = q*100+'%'; const s = (Date.now()-t0)/1000; info(`正在產生「${n}」… ${Math.round(q*100)}%${q > .04 ? `，大約還要 ${Math.max(1, Math.ceil(s/q*(1-q)/60))} 分鐘` : ''}`); });
+      const d = await makeTour(E('mkSel').value, px, 96, (q, n) => { E('mkBar').firstElementChild.style.width = q*100+'%'; const s = (Date.now()-t0)/1000; info(`正在產生「${n}」… ${Math.round(q*100)}%${q > .04 ? `，大約還要 ${Math.max(1, Math.ceil(s/q*(1-q)/60))} 分鐘` : ''}`); });
       info('正在上傳…'); await sb('tours', {method:'POST', headers:{Prefer:'return=minimal'}, body:JSON.stringify(d)});
       info(`完成了，花了 ${Math.max(1, Math.round((Date.now()-t0)/60000))} 分鐘。業主重新打開網址就會看到新的畫面。`);
     } catch(e){ info('沒有成功，原本的 360 導覽不受影響。請檢查網路後再按一次。'); }
-    window.removeEventListener('beforeunload', away); E('mkGo').disabled = false; E('mkBar').hidden = true;
+    window.removeEventListener('beforeunload', away); E('mkGo').disabled = E('mkSel').disabled = false; E('mkBar').hidden = true;
   };
-  window.addEventListener('load', init);
+  window.addEventListener('load', () => pick(E('mkSel').value));
 })();
 </script>
 </body>
