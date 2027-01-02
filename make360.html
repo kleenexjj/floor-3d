@@ -321,7 +321,7 @@ const BUILD = {
     const ho = [ op("入口門","door",279-P.door,620,279,635,210), op("浴室門","door",148,242-P.bath,160,242,210),
       op("陽台落地門","window",165,5,275,20,240), op("窗","win",75,5,130,20,80,130) ];
     const A = [ F("a2","衣櫃",86,50,200,40,570,0), F("a10","雙人沙發",156,85,80,20,409,270), F("a1","雙人床",188,152,50,20,257,0),
-      F("a6","流理台（下嵌冰箱）",120,60,85,160,59,270), F("a7","馬桶",65,53,80,20,110,0), F("a8","洗手台",60,45,85,20,185,270), F("a9","淋浴區",80,85,200,20,20,0) ];
+      F("a6","流理台（下嵌冰箱）",120,60,85,160,59,270), F("a7","馬桶",65,53,80,20,110,0), F("a8","洗手台",60,45,85,20,185,270), F("a9","淋浴區",128,85,200,20,20,0) ];
     const rA = {"浴室（A）":[[20,20,148,245]], "套房 A":[[20,257,280,620],[160,20,280,257]], "陽台（A）":[[20,-87,280,5]], "露臺（A）":[[140,-115,280,-87]]};
     const col = n => /浴室/.test(n) ? TILE : /套房/.test(n) ? WOOD : /陽台/.test(n) ? BALC : TERC, rooms = {};
     Object.entries(rA).forEach(([n,rs]) => { rooms[n] = {rs, c:col(n), ...(/套房/.test(n) ? {a:16.91} : {})}; });
@@ -343,7 +343,7 @@ const BUILD = {
       openings:[ op("入口門","door",278-P.door,620,278,635,210), op("衛浴門","door",163,618-P.bath,175,618,210), op("陽台落地門","window",251,ye,408,yb,240), op("窗","win",51,ye,120,yb,80,130) ],
       rooms:{ "衛浴":{rs:[[20,yb,163,620]], c:TILE}, "套房":{rs:[[175,yb,555,620]], c:WOOD, a:14.16}, "陽台":{rs:[[20,ys,555,ye]], c:BALC}, "屋頂露臺":{rs:[[20,yo,555,ys]], c:TERC} },
       defaults:[ F("s1","雙人床",188,152,50,367,yb,180), F("s2","衣櫃",80,50,200,453,570,0), F("s3","流理台（下嵌冰箱）",120,60,85,282,560,0),
-        F("s4","馬桶",65,53,80,20,478,0), F("s5","洗手台",60,45,85,40,535,270), F("s6","淋浴區",80,85,200,20,yb,0) ]
+        F("s4","馬桶",65,53,80,20,478,0), F("s5","洗手台",60,45,85,40,535,270), F("s6","淋浴區",143,85,200,20,yb,0) ]
     };
     return merge([s, core, C], [
       {k:"套房", n:"套房", sub:"標註 14.16 m²（4.28 坪）｜有陽台、屋頂露臺", r:["套房","衛浴","陽台","屋頂露臺"], pos:[370,(yb+620)/2]},
@@ -357,7 +357,7 @@ const BUILD = {
       wall("柱",xl,Y-92,Math.max(40,xl+5),Y-52), wall("管道柱",xl,Y-52,Math.max(20,xl+5),Y) ];
     const ho = [ op("入口門","door",279-P.door,B-15,279,B,210), op("廁所門","door",w,B+292,w+12,B+292+P.bath,210), op("窗","win",150,Y,275,Y+15,120,90), op("窗","win",24,Y,78,Y+15,80,130) ];
     const L = [ F("l1","雙人床",188,152,50,xl,B+127,0), F("l2","衣櫃",140,50,200,Math.max(40,xl+5),B,180), F("l3","流理台（下嵌冰箱）",120,60,85,w+12,Y-120,270),
-      F("l4","馬桶",65,53,80,xl,Y-147,0), F("l5","洗手台",60,45,85,xl,Y-211,270), F("l6","淋浴區",80,85,200,Math.max(42,xl+6),Y-85,0) ];
+      F("l4","馬桶",65,53,80,xl,Y-147,0), F("l5","洗手台",60,45,85,xl,Y-211,270), F("l6","淋浴區",w-Math.max(20,xl+5),92,200,Math.max(20,xl+5),Y-92,0) ];
     const rl = [[xl,B,280,B+279],[w+12,B+279,280,Y]], rt = [[xl,B+290,w,Y]];
     const s = {
       walls:[ ...half, ...half.map(mw), wall("隔間",280,B,295,Y), wall("隔間",xl,B-15,xr,B), wall("外牆",xl,Y,xr,Y+15), wall("隔間",20,620,555,635), wall("柱",20,595,40,620), wall("柱",535,595,555,620), wall("管道柱",20,556,40,595) ],
@@ -416,7 +416,7 @@ const roomList = () => rooms.map(r => [r.n, r.rs]);
 
 // ===== 擺飾、嵌燈、壁磚 =====
 // k 是種類：lamp 檯燈、book 書、down 嵌燈；notile（某間浴室不貼壁磚）和 v2（已補過預設擺飾）是設定，不是物品
-const KINDS = ['lamp','book','down','notile','v2','v3','dim'];   // v3：已換算成 2027/1 更正後的格局；dim：改過的格局尺寸
+const KINDS = ['lamp','book','down','notile','v2','v3','v4','dim'];   // v4：淋浴區已換成一排直線；v3：已換算成 2027/1 更正後的格局；dim：改過的格局尺寸
 const isDeco = f => !!f.k;
 const pack = () => [...cfg, ...furn];
 const tileOn = r => !cfg.some(c => c.k === 'notile' && c.n === r.n);
@@ -455,12 +455,18 @@ function defaultDeco(list){
 }
 // 讀進來的資料分成「物品」和「設定」；舊資料第一次會補上預設擺飾
 function unpack(a){
-  const isCfg = f => ['notile','v2','v3','dim'].includes(f.k), mark = n => ({id:null, n, L:5, W:5, H:1, x:0, y:0, rot:0, k:n});
+  const isCfg = f => ['notile','v2','v3','v4','dim'].includes(f.k), mark = n => ({id:null, n, L:5, W:5, H:1, x:0, y:0, rot:0, k:n});
   cfg = a.filter(isCfg); applyGeo();
   const list = a.filter(f => !isCfg(f)), isNew = !list.length || cfg.some(c => c.k === 'v3');
   if (!isNew) refit(list, OLDROOMS[floorKey], roomList());   // 舊格局存的配置
   if (!cfg.some(c => c.k === 'v3')) cfg.push(mark('v3'));
   if (!cfg.some(c => c.k === 'v2')){ cfg.push(mark('v2')); list.push(...defaultDeco(list)); }
+  // 以前存的 80×85 淋浴區（L 型玻璃）：換成和浴室同寬的一排直線
+  if (!cfg.some(c => c.k === 'v4')){
+    ['a9','b9','s6','l6','r6'].forEach(id => { const o = list.find(f => f.id === id), d = DEFAULT.find(f => f.id === id);
+      if (o && d && /淋浴/.test(o.n) && /淋浴/.test(d.n) && Math.hypot(o.x-d.x, o.y-d.y) < 90) Object.assign(o, {L:d.L, W:d.W, x:d.x, y:d.y, rot:d.rot}); });
+    cfg.push(mark('v4'));
+  }
   // 以前沒有畫淋浴間的配置：補上淋浴區，馬桶、洗手台移到平面圖的位置
   if (DIMSETS[floorKey].some(d => d[0] === 'shower') && !dimCfg('shower')){
     if (!list.some(f => f.id === 'c11')) DEFAULT.filter(f => ['c9','c10','c11'].includes(f.id)).forEach(d => { const o = list.find(f => f.id === d.id);
@@ -564,7 +570,8 @@ const ovl = (a,b) => Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0) > 0.5 && Math.min(a
 function fpAt(f,x,y){ const A = fp(f); return {x0:x, y0:y, x1:x+A.x1-A.x0, y1:y+A.y1-A.y0}; }
 // 椅子可以收進書桌、餐桌下，不算重疊
 const tuck = (a,b) => (/椅/.test(a.n) && /桌/.test(b.n)) || (/椅/.test(b.n) && /桌/.test(a.n));
-function overlapWith(f, list){ const A = fp(f); return list.find(o => ovl(A,o)) || null; }
+// 淋浴區的角落可以有柱子（1F 平面圖就是這樣），其他家具不行
+function overlapWith(f, list){ const A = fp(f), sh = /淋浴/.test(f.n); return list.find(o => !(sh && o.n === '柱') && ovl(A,o)) || null; }
 // 可以放的房間：單獨檢視時限定在該範圍，否則限定在家具目前所在的房間
 function allowedFor(f){
   if (focusRooms) return focusRooms;
@@ -857,6 +864,20 @@ function showerParts(f){
     put(fixed, a0+1, a1-1, z0+1, H-2, .5, 'g');
     put(fixed, a0, a1, H-2, H, 1.1, 'f'); put(fixed, a0, a1, z0, z0+1.5, 1.1, 'f');
     put(fixed, a0, a0+2, z0, H, 1.1, 'f'); put(fixed, a1-2, a1, z0, H, 1.1, 'f');
+  }
+  // 只有一面沒靠牆：一排直線的橫拉門。固定片在蓮蓬頭那側，拉門在另一側，兩片前後錯開一條軌道
+  if (door && !fixed){
+    let [a0,a1] = span(door);   // 遇到凸出來的柱子，玻璃從柱子邊開始
+    walls.filter(w => w.n === '柱' && ovl(A,w)).forEach(w => { const [p,q,c,d] = door[0] === 'x' ? [w.y0,w.y1,w.x0,w.x1] : [w.x0,w.x1,w.y0,w.y1];
+      if (door[1] < c-3 || door[1] > d+3) return; if (p <= a0 && q > a0) a0 = q; else if (q >= a1 && p < a1) a1 = p; });
+    const mid = (a0+a1)/2, headLow = r === 0 || r === 270, a = at(door);
+    const pane = (p0,p1,c,zA) => { const q = (b0,b1,z0,z1,t,k) => out.push({ax:door[0], at:c, a0:b0, a1:b1, z0, z1, t, k});
+      q(p0+1.5,p1-1.5,zA+1.5,H-5.5,.4,'g'); q(p0,p0+1.5,zA,H-4,.9,'f'); q(p1-1.5,p1,zA,H-4,.9,'f'); q(p0,p1,H-5.5,H-4,.9,'f'); q(p0,p1,zA,zA+1.5,.9,'f'); };
+    put(door, a0, a1, H-4, H, 2.6, 'f'); put(door, a0, a1, z0, z0+1.5, 2.6, 'f');
+    const lo = [a0, mid+3], hi = [mid-3, a1], fx = headLow ? lo : hi, sl = headLow ? hi : lo;
+    pane(fx[0], fx[1], a-door[2]*1.2, z0+1.5); pane(sl[0], sl[1], a+door[2]*1.2, z0+2);
+    const hx = headLow ? sl[1]-7 : sl[0]+7; out.push({ax:door[0], at:a+door[2]*1.2, a0:hx-.8, a1:hx+.8, z0:80, z1:125, t:3.2, k:'h'});   // 直立把手
+    return out;
   }
   if (door){
     const [a0,a1] = span(door), len = a1 - a0, piece = fixed ? Math.min(22, len*.28) : Math.max(12, len-68);
