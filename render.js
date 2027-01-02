@@ -520,7 +520,8 @@ const R = (() => {
     lamps=[]; furn.forEach(f=>{ const ri=roomOf(f); if(ri<0||!inFocus(ri)) return;
       if(f.k==='down'){ const A=fp(f),x=(A.x0+A.x1)/2,y=(A.y0+A.y1)/2; lamps.push({x,y,q:rooms[ri].rs.find(q=>x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3])}); if(walk) placeItem(f); }
       else if(show.furn) placeItem(f); });
-    group.children.forEach(m=>{ if(!m.isMesh) return; m.visible=false; });
+    // 平面模型的實體藏起來；框線、虛線保留，顏色換算成渲染畫面用的，才不會太淡
+    group.children.forEach(m=>{ if(m.isMesh){ m.visible=false; return; } if(m.material&&m.material.color&&!m.userData.lin){ m.material.color.convertSRGBToLinear(); m.userData.lin=1; } });
     scene.background=walk?null:bgDoll; bgWalk.visible=walk; dirty=true;
   }
   function set(on){
@@ -528,7 +529,7 @@ const R = (() => {
     if(!on&&walk) setWalk(false);
     RENDER=on; rg.visible=on; ground.visible=!on; hemi.visible=!on; sun.visible=!on;
     renderer.physicallyCorrectLights=on; camera.near=on?.5:.1; camera.updateProjectionMatrix(); scene.environment=on?env:null; shellKey='';
-    document.getElementById('tRender').setAttribute('aria-pressed',on); document.getElementById('tWalk').hidden=!on;
+    document.getElementById('tWalk').hidden=!on;
     if(on) quietView(); else { renderer.setRenderTarget(null); setBg(); if(focusRooms){ show.name=show.dim=show.gap=true; syncToggles(); } }
     rebuild(); if(focusRooms) frame(false);
   }
@@ -541,6 +542,18 @@ const R = (() => {
       show2(rtA); return renderer.domElement.toDataURL('image/png');
     } finally { helpers.forEach(h=>h.visible=true); renderer.setPixelRatio(pr); renderer.setSize(view.clientWidth,view.clientHeight,false); W=0; busy=false; dirty=true; setHint(defaultHint()); }
   }
-  return {_tx:{paint,fbm,noiseT},set,build,tick,setWalk,shot,look,move,hold:v=>keyMove=v,get walk(){return walk;},get busy(){return busy;},get n(){return n;},
+  // 開網頁時直接進入渲染畫面；裝置做不到就回到一般畫面
+  function start(){
+    try {
+      const gl=renderer.getContext(); set(true); size(); camera.updateMatrixWorld(); live(); sample();
+      for(const t of [rtLive,rtS,rtA]){ renderer.setRenderTarget(t); if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw new Error('render target'); }
+      renderer.setRenderTarget(null); dirty=true;
+    } catch(e){ fail(e); }
+  }
+  function fail(e){
+    console.warn('改用一般畫面', e); busy=false;
+    try { renderer.setRenderTarget(null); set(false); } catch(_){ RENDER=false; rebuild(); }
+  }
+  return {_tx:{paint,fbm,noiseT},start,fail,set,build,tick,setWalk,shot,look,move,hold:v=>keyMove=v,get walk(){return walk;},get busy(){return busy;},get n(){return n;},
           pose(x,y,yw,pt){ camera.position.set(x*K,1.5,-y*K); yaw=yw; pitch=pt; }, _L:L};
 })();

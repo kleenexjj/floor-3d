@@ -127,7 +127,8 @@ button.u-btn[aria-pressed=true]{color:var(--onink)}
   </div>
 
   <div id="tourCap" hidden><b id="tcName"></b><small id="tcSub"></small></div>
-  <div id="animCtl" hidden><button id="aSkip" hidden>跳過</button><button id="aReplay" hidden>重播</button><button id="aStop" hidden>停止導覽</button></div>
+  <div id="prep" role="status" style="position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;background:#efe8dc;color:#2b2926;font-size:17px">正在準備畫面…</div>
+  <div id="animCtl" hidden><button id="aSkip" hidden>跳過</button><button id="aStop" hidden>停止導覽</button></div>
 
   <div id="walkPad" hidden><button id="wFwd">前進</button><button id="wBack">後退</button></div>
 
@@ -170,7 +171,6 @@ button.u-btn[aria-pressed=true]{color:var(--onink)}
   <div class="row">
     <button id="saveBtn" class="save">儲存配置</button>
     <button id="histBtn" aria-pressed="false">歷史版本</button>
-    <button id="tRender" aria-pressed="false">渲染模式</button>
     <button id="tWalk" aria-pressed="false" hidden>走進房間</button>
     <button id="tTile" aria-pressed="true" hidden>壁磚</button>
     <button id="tShot">輸出渲染圖</button>
@@ -1521,7 +1521,8 @@ const R = (() => {
     lamps=[]; furn.forEach(f=>{ const ri=roomOf(f); if(ri<0||!inFocus(ri)) return;
       if(f.k==='down'){ const A=fp(f),x=(A.x0+A.x1)/2,y=(A.y0+A.y1)/2; lamps.push({x,y,q:rooms[ri].rs.find(q=>x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3])}); if(walk) placeItem(f); }
       else if(show.furn) placeItem(f); });
-    group.children.forEach(m=>{ if(!m.isMesh) return; m.visible=false; });
+    // 平面模型的實體藏起來；框線、虛線保留，顏色換算成渲染畫面用的，才不會太淡
+    group.children.forEach(m=>{ if(m.isMesh){ m.visible=false; return; } if(m.material&&m.material.color&&!m.userData.lin){ m.material.color.convertSRGBToLinear(); m.userData.lin=1; } });
     scene.background=walk?null:bgDoll; bgWalk.visible=walk; dirty=true;
   }
   function set(on){
@@ -1529,7 +1530,7 @@ const R = (() => {
     if(!on&&walk) setWalk(false);
     RENDER=on; rg.visible=on; ground.visible=!on; hemi.visible=!on; sun.visible=!on;
     renderer.physicallyCorrectLights=on; camera.near=on?.5:.1; camera.updateProjectionMatrix(); scene.environment=on?env:null; shellKey='';
-    document.getElementById('tRender').setAttribute('aria-pressed',on); document.getElementById('tWalk').hidden=!on;
+    document.getElementById('tWalk').hidden=!on;
     if(on) quietView(); else { renderer.setRenderTarget(null); setBg(); if(focusRooms){ show.name=show.dim=show.gap=true; syncToggles(); } }
     rebuild(); if(focusRooms) frame(false);
   }
@@ -1541,6 +1542,18 @@ const R = (() => {
       while(n<N){ const t=performance.now(); do sample(); while(n<N&&performance.now()-t<60); setHint(`正在輸出渲染圖… ${Math.round(n/N*100)}%`); await new Promise(r=>setTimeout(r)); }
       show2(rtA); return renderer.domElement.toDataURL('image/png');
     } finally { helpers.forEach(h=>h.visible=true); renderer.setPixelRatio(pr); renderer.setSize(view.clientWidth,view.clientHeight,false); W=0; busy=false; dirty=true; setHint(defaultHint()); }
+  }
+  // 開網頁時直接進入渲染畫面；裝置做不到就回到一般畫面
+  function start(){
+    try {
+      const gl=renderer.getContext(); set(true); size(); camera.updateMatrixWorld(); live(); sample();
+      for(const t of [rtLive,rtS,rtA]){ renderer.setRenderTarget(t); if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw new Error('render target'); }
+      renderer.setRenderTarget(null); dirty=true;
+    } catch(e){ fail(e); }
+  }
+  function fail(e){
+    console.warn('改用一般畫面', e); busy=false;
+    try { renderer.setRenderTarget(null); set(false); } catch(_){ RENDER=false; rebuild(); }
   }
   // 站在 (x,y) 往六個方向各畫一張正方形圖
   async function pano(x,y,px,N,prog){
@@ -1555,7 +1568,7 @@ const R = (() => {
       return out;
     } finally { mOut.uniforms.vg.value=.22; [camera.fov,camera.aspect,yaw,pitch]=keep; camera.position.copy(keep[4]); camera.updateProjectionMatrix(); renderer.setPixelRatio(pr); renderer.setSize(view.clientWidth,view.clientHeight,false); W=0; busy=false; dirty=true; }
   }
-  return {pano,_tx:{paint,fbm,noiseT},set,build,tick,setWalk,shot,look,move,hold:v=>keyMove=v,get walk(){return walk;},get busy(){return busy;},get n(){return n;},
+  return {pano,_tx:{paint,fbm,noiseT},start,fail,set,build,tick,setWalk,shot,look,move,hold:v=>keyMove=v,get walk(){return walk;},get busy(){return busy;},get n(){return n;},
           pose(x,y,yw,pt){ camera.position.set(x*K,1.5,-y*K); yaw=yw; pitch=pt; }, _L:L};
 })();
 /*RENDER-END*/
@@ -1756,13 +1769,12 @@ const Anim = (() => {
         camera.position.copy(ps.p); controls.target.copy(ps.t); camera.lookAt(ps.t);
       }
     }
-    // 右下角按鈕：搭建中＝跳過；導覽中＝停止導覽；平常＝重播（擺家具、渲染模式時不出現）
-    const editing = !document.getElementById('edit').hidden || moveMode;
-    const st = [!!intro, !!tour, !intro && !tour && !pending && !RENDER && !editing].join();
+    // 右下角按鈕：搭建中＝跳過；導覽中＝停止導覽
+    const st = [!!intro, !!tour].join();
     if (st !== shown){
       shown = st;
-      $('aSkip').hidden = !intro; $('aStop').hidden = !tour; $('aReplay').hidden = !(!intro && !tour && !pending && !RENDER && !editing);
-      $('animCtl').hidden = $('aSkip').hidden && $('aStop').hidden && $('aReplay').hidden;
+      $('aSkip').hidden = !intro; $('aStop').hidden = !tour;
+      $('animCtl').hidden = $('aSkip').hidden && $('aStop').hidden;
     }
   }
   // 使用者動了畫面或按了別的按鈕：結束動畫或導覽；回傳 true 表示這次點擊只用來停止導覽
@@ -1773,7 +1785,6 @@ const Anim = (() => {
     return false;
   }
   $('aSkip').onclick = () => finishIntro(false);
-  $('aReplay').onclick = () => { if (!RENDER && !tour) startIntro(); };
   $('aStop').onclick = stopTour;
   document.getElementById('bar').addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -2078,7 +2089,7 @@ function defaultHint(){
     ? '已點第一個點，再點第二個點。會吸附牆角與家具角；點藍色數字可刪除那條線。'
     : '量距離：點第一個點，再點第二個點。會吸附牆角與家具角。';
   if (R.walk) return '站在房間裡：拖曳畫面轉頭看，滾輪或「前進」「後退」走動；停下來約一兩秒，光影會變細緻。再按一次「走進房間」離開。';
-  return '按 A、B、C 只看那一間，四個方向的間距都會標出（紅色是低於最小淨距）；全層時只標不足的。點家具可編輯。改好後按「儲存配置」，大家就會看到。轉動：單指拖曳（電腦左鍵）｜縮放：雙指捏合（滾輪）｜移動：雙指拖曳（右鍵）';
+  return '按 A、B、C 只看那一間；要看尺寸和間距，按「文字標示」「物品尺寸」「間距」（紅色是低於最小淨距，全層時只標不足的）。點家具可編輯。改好後按「儲存配置」，大家就會看到。轉動：單指拖曳（電腦左鍵）｜縮放：雙指捏合（滾輪）｜移動：雙指拖曳（右鍵）';
 }
 function quietView(){
   show.name = false; show.dim = false; show.gap = false;
@@ -2605,7 +2616,6 @@ document.getElementById('htable').addEventListener('click', async e => {
   }
 });
 document.getElementById('saveBtn').onclick = saveShared;
-document.getElementById('tRender').onclick = () => { if (!R.busy) R.set(!RENDER); };
 document.getElementById('tWalk').onclick = () => { if (!R.busy) R.setWalk(!R.walk); };
 [['wFwd',1],['wBack',-1]].forEach(([id,d]) => {
   const b = document.getElementById(id);
@@ -2619,7 +2629,7 @@ document.getElementById('tTile').onclick = () => {
   if (tileOn(r)) cfg.push({id:null, n:r.n, L:5, W:5, H:1, x:0, y:0, rot:0, k:'notile'});
   else cfg = cfg.filter(c => !(c.k === 'notile' && c.n === r.n));
   syncTile(); saveFurn(); rebuild();
-  setHint(`${r.n}的壁磚已${tileOn(r) ? '打開' : '關掉'}。${RENDER ? '' : '壁磚只有在渲染模式看得到。'}`);
+  setHint(`${r.n}的壁磚已${tileOn(r) ? '打開' : '關掉'}。${RENDER ? '' : '這台裝置開不了渲染畫面，看不到壁磚。'}`);
 };
 document.getElementById('histBtn').onclick = () => {
   const h = document.getElementById('hist');
@@ -2645,6 +2655,7 @@ function setDim(k, val){
   cfg.push({id:null, n:k, L:on ? (val ? 6 : 5) : val/10, W:5, H:2, x:0, y:0, rot:0, k:'dim'});
   applyGeo(); refit(furn, before, roomList());
   if (k === 'shower'){ furn = furn.filter(f => f.id !== 'c11'); const d = DEFAULT.find(f => f.id === 'c11'); if (d) furn.push({...d}); }
+  { const d = DEFAULT.find(f => f.id === 'c11'), o = furn.find(f => f.id === 'c11'); if (d && o) Object.assign(o, {L:d.L, W:d.W, x:d.x, y:d.y, rot:d.rot}); }   // 淋浴區跟淋浴間一樣大
   const unit = names && units.find(u => u.rs.length >= names.length-1 && names.every(n => u.r.includes(n) || n === '淋浴間（C）') && Math.abs(u.r.length-names.length) <= 1);
   focusRooms = names ? (unit ? [...unit.rs] : names.map(n => rooms.findIndex(r => r.n === n)).filter(i => i >= 0)) : null;
   if (focusRooms && !focusRooms.length) focusRooms = null;
@@ -2673,7 +2684,7 @@ window.addEventListener('resize', () => {
   requestAnimationFrame(loop);
   Anim.tick();
   if (!R.walk && !Anim.touring) controls.update();
-  if (RENDER) R.tick(); else renderer.render(scene, camera);
+  if (RENDER){ try { R.tick(); } catch(e){ R.fail(e); } } else renderer.render(scene, camera);
   updateLabels();
 })();
 
@@ -2704,10 +2715,12 @@ renderBars();
 syncToggles();
 setHint(defaultHint());
 rebuild();
-const introGo = () => {};   // 先藏起來，共享配置載好再播搭建動畫
-if (SHARED){ updSync('正在載入共享配置…'); loadShared().finally(introGo); setTimeout(introGo, 3000); }
+// 先讓「準備中」顯示出來，再準備材質和光線
+requestAnimationFrame(() => setTimeout(() => { R.start(); document.getElementById('prep').remove(); }, 20));
+// 手機把畫面資源收走後（例如切到別的 App 很久），重新載入；還沒儲存的修改會留在這台裝置
+el.addEventListener('webglcontextrestored', () => location.reload());
+if (SHARED){ updSync('正在載入共享配置…'); loadShared(); }
 else {
-  introGo();
   document.getElementById('saveBtn').hidden = true; document.getElementById('histBtn').hidden = true;
   document.getElementById('modeNote').textContent = '依原圖推估尺寸（單位：公分）｜這個版本的修改只存在這台電腦的瀏覽器';
   updSync();
